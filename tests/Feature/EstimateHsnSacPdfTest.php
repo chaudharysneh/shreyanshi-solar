@@ -30,11 +30,18 @@ class EstimateHsnSacPdfTest extends TestCase
         ]));
 
         $html = view('pdfbuilder.basic-template-pdf', [
-            'estimate' => (object) ['product_name' => json_encode($products)],
+            'estimate' => (object) [
+                'product_name' => json_encode($products),
+                'discount' => 10,
+                'subsidy_amount' => 80,
+                'amount' => 110,
+            ],
             'companySettings' => ['sidebar_icon_path' => ''],
         ])->render();
 
         $this->assertStringContainsString('<td>009954</td>', $html);
         $this->assertStringContainsString('<td>995429</td>', $html);
+        $this->assertMatchesRegularExpression('/Net Amount Payable.*190\.00/', $html);
+        $this->assertStringNotContainsStringIgnoringCase('subsidy', $html);
     }
 }

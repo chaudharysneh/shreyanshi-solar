@@ -244,6 +244,10 @@ class InvoiceFormParityTest extends TestCase
             $this->assertStringContainsString('Quotation No.', $html);
             $this->assertStringContainsString('Billing Address', $html);
             $this->assertStringNotContainsString('alt="Header Image"', $html);
+            $this->assertStringNotContainsStringIgnoringCase('subsidy', $html);
+            if ($mode === 'bom') {
+                $this->assertStringContainsString('Total Payable (₹): 276.00', $html);
+            }
             $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4');
             $this->assertStringStartsWith('%PDF-', $pdf->output());
             $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());

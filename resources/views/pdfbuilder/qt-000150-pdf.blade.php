@@ -122,7 +122,6 @@ if (!function_exists('normalize_pdf_image')) {
     $gstValue = (float) ($doc->gst_amount ?? 0);
     $solarStructureValue = (float) ($doc->solar_structure_charges ?? 0);
     $grossValue = $baseSystemValue + $solarStructureValue + $gstValue + ($solarStructureValue * 0.18);
-    $subsidyValue = (float) ($doc->subsidy_amount ?? 0);
     
     $gstRate = (float) ($doc->gst ?? 0);
     $qtyForCalc = $capacityValue > 0 ? $capacityValue : 3.3;
@@ -478,19 +477,15 @@ if (!function_exists('normalize_pdf_image')) {
     <section class="page proposal-page no-header-page">
         <div class="section-title">7. PM-Surya Ghar: Muft Bijli Yojana Process</div>
         <div class="content">
-            <p>As a fully authorized and certified empaneled solar vendor, we manage the entire national subsidy workflow framework for your project end-to-end:</p>
+            <p>As a fully authorized and certified empaneled solar vendor, we manage the installation process for your project:</p>
             
             <div style="background-color: #f0f7fb; padding: 20px; border: 1px solid #d4e8f6; border-radius: 5px; margin-bottom: 30px;">
                 <p style="margin: 0 0 10px 0;"><strong>1. Registration:</strong> We safely onboard your consumer credentials directly onto the central government's PM-Surya Ghar National Portal.</p>
                 <p style="margin: 0 0 10px 0;"><strong>2. Technical Feasibility:</strong> The regional DISCOM reviews local grid capacity and issues a formal structural clearance approval.</p>
                 <p style="margin: 0 0 10px 0;"><strong>3. Execution &amp; Installation:</strong> Our engineering wing carries out code-compliant installation adhering precisely to MNRE quality guidelines.</p>
                 <p style="margin: 0 0 10px 0;"><strong>4. Net Metering Inspection:</strong> DISCOM engineers perform physical on-site verification, deploy the smart net meter, and commission the plant.</p>
-                <p style="margin: 0;"><strong>5. Subsidy Disbursal:</strong> Post-commissioning, the sanctioned central government subsidy is electronically credited to your linked bank account within 30 business days.</p>
             </div>
             
-            <div style="text-align: center; padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); border: 1px solid #eee; background-color: #fdfdfd; max-width: 80%; margin-left: auto; margin-right: auto;">
-                <img src="{{ normalize_pdf_image('images/template/subsidy_process_new.png') }}" alt="Subsidy Process" style="max-height: 260px; width: auto; border-radius: 6px;">
-            </div>
         </div>
         
         <div class="prop-footer">
@@ -516,12 +511,11 @@ if (!function_exists('normalize_pdf_image')) {
         
         <div class="section-title">9. Documents Required</div>
         <div class="content">
-            <p>To initiate file processing for DISCOM permissions and central subsidy approvals, please provide:</p>
+            <p>To initiate file processing for DISCOM permissions, please provide:</p>
             <ul>
                 <li>Latest Official Electricity Utility Bill (All pages included)</li>
                 <li>Aadhaar Card of the property owner (Name alignment must match utility billing details)</li>
                 <li>PAN Card Copy</li>
-                <li>Bank Cancelled Cheque or clear Passbook photocopy (Required for direct electronic subsidy disbursement)</li>
                 <li>Two recent passport-size color photographs</li>
             </ul>
         </div>

@@ -98,7 +98,6 @@ if (!function_exists('normalize_pdf_image')) {
     $dailyGeneration = $dailyGenerationValue > 0 ? $plainNumber($dailyGenerationValue, 1) : 'As per system size';
     $monthlyGeneration = $monthlyGenerationValue > 0 ? $plainNumber($monthlyGenerationValue, 0) : 'As per system size';
     $annualGeneration = $annualGenerationValue > 0 ? $plainNumber($annualGenerationValue, 0) : 'As per system size';
-    $netInvestmentValue = (float) ($doc->amount ?? 0);
     $co2OffsetValue = $capacityValue > 0 ? $capacityValue * 1.01 * 25 : 0;
     $coalSavedValue = $capacityValue > 0 ? $capacityValue * 1.259 : 0;
     $treesValue = $co2OffsetValue > 0 ? $co2OffsetValue * 45 : 0;
@@ -107,9 +106,6 @@ if (!function_exists('normalize_pdf_image')) {
     $treesEquivalent = $treesValue > 0 ? $plainNumber($treesValue, 0) : 'As per system size';
     $baseSystemValue = (float) ($doc->total ?? $doc->price ?? 0);
     $gstValue = (float) ($doc->gst_amount ?? 0);
-    $grossValue = $baseSystemValue + $gstValue;
-    $subsidyValue = (float) ($doc->subsidy_amount ?? 0);
-    $netInvestment = $netInvestmentValue > 0 ? $netInvestmentValue : max(0, $grossValue - $subsidyValue);
     $productsRaw = $doc->product_name ?? [];
     $products = is_array($productsRaw) ? $productsRaw : (json_decode((string) $productsRaw, true) ?: []);
     $bomValue = 0.0;
@@ -181,7 +177,7 @@ if (!function_exists('normalize_pdf_image')) {
     $solarStructureValue = (float) ($doc->solar_structure_charges ?? 0);
     $discountValue = (float) ($doc->discount ?? 0);
     $grossValue = $baseSystemValue + $bomValue + $gstValue + $solarStructureValue - $discountValue;
-    $netInvestment = max(0, $grossValue - $subsidyValue);
+    $netInvestment = $grossValue;
     $estimateType = $valueOr(ucfirst((string) ($doc->type ?? '')), '--');
     $solarMeterCharges = $valueOr(ucwords(str_replace('_', ' ', (string) ($doc->solar_meter_charges ?? ''))), '--');
     $componentRows = [];
@@ -481,13 +477,12 @@ if (!function_exists('normalize_pdf_image')) {
 
         <div class="section">
             <h2 class="section-title">5. PM-Surya Ghar: Muft Bijli Yojana Process</h2>
-            <p>As a fully authorized and certified empaneled solar vendor, we manage the entire national subsidy workflow framework for your project end-to-end:</p>
+            <p>As a fully authorized and certified empaneled solar vendor, we manage the installation process for your project:</p>
             <div class="process-box">
                 <p><strong>1. Registration:</strong> We safely onboard your consumer credentials directly onto the central government's PM-Surya Ghar National Portal.</p>
                 <p><strong>2. Technical Feasibility:</strong> The regional DISCOM (Electricity Board) reviews local grid capacity and issues a formal structural clearance approval.</p>
                 <p><strong>3. Execution &amp; Installation:</strong> Our engineering wing carries out code-compliant installation adhering precisely to MNRE quality guidelines.</p>
                 <p><strong>4. Net Metering Inspection:</strong> DISCOM engineers perform physical on-site verification, deploy the smart net meter, and commission the plant.</p>
-                <p><strong>5. Subsidy Disbursal:</strong> Post-commissioning, the sanctioned central government subsidy is electronically credited to your linked bank account within 30 business days.</p>
             </div>
         </div>
 
@@ -529,12 +524,11 @@ if (!function_exists('normalize_pdf_image')) {
 
         <div class="section">
             <h2 class="section-title">9. Documents Required</h2>
-            <p>To initiate file processing for DISCOM permissions and central subsidy approvals, please provide:</p>
+            <p>To initiate file processing for DISCOM permissions, please provide:</p>
             <ul>
                 <li>Latest Official Electricity Utility Bill (All pages included)</li>
                 <li>Aadhaar Card of the property owner (Name alignment must match utility billing details)</li>
                 <li>PAN Card Copy</li>
-                <li>Bank Cancelled Cheque or clear Passbook photocopy (Required for direct electronic subsidy disbursement)</li>
                 <li>Two recent passport-size color photographs</li>
             </ul>
         </div>
@@ -614,17 +608,10 @@ if (!function_exists('normalize_pdf_image')) {
                     @if ($discountValue > 0)
                         <tr style="border:0; background: transparent !important;"><td colspan="6" style="text-align:right; border:0; background: transparent !important;">Discount</td><td style="white-space: nowrap; border:0; background: transparent !important;">- {!! $money($discountValue) !!}</td></tr>
                     @endif
-                    <tr style="border:0;"><td colspan="6" style="text-align:right; border:0;"><strong>Consumer Net Payable</strong></td><td style="white-space: nowrap; border:0;"><strong>{!! $money($grossValue) !!}</strong></td></tr>
-                    @if ($subsidyValue > 0)
-                        <tr style="border:0; background: transparent !important;"><td colspan="6" style="text-align:right; border:0; background: transparent !important;">Subsidy</td><td style="white-space: nowrap; border:0; background: transparent !important;">- {!! $money($subsidyValue) !!}</td></tr>
-                    @endif
                     <tr class="total-row" style="border:0;"><td colspan="6" style="text-align:right; border:0;"><strong>Net Amount Payable</strong></td><td style="white-space: nowrap; border:0;"><strong>{!! $money($netInvestment) !!}</strong></td></tr>
                     <tr style="border:0;"><td colspan="6" style="text-align:right; border:0; font-size:10px;">Total in Words</td><td colspan="1" style="border:0; font-size:10px; font-style:italic;">{{ $amountInWords($netInvestment) }} Rupees Only</td></tr>
                 </tbody>
             </table>
-            @if ($subsidyValue > 0)
-                <p style="margin-top: 6px; margin-bottom: 4px; font-size: 11px; color: #555;"><strong>Subsidy Note:</strong> Subsidy Amount to be credited in clients account.</p>
-            @endif
             @if ($notesContent !== '')
                 <div style="margin-top: 8px; font-size: 11.5px; color: #333; background: #f8fbfe; border-left: 3px solid #14395f; padding: 8px 12px; border-radius: 3px;">
                     <strong style="color: #14395f;">Note:</strong> {!! nl2br(e($notesContent)) !!}
@@ -664,7 +651,7 @@ if (!function_exists('normalize_pdf_image')) {
                 <span class="quote-author">- Rajesh K., Verified Residential Client</span>
             </div>
             <div class="quote-box">
-                "Outstanding expertise handling the central PM-Surya Ghar portal compliance parameters. The full subsidy allocation arrived securely into my bank profile within exactly 25 working days post meter calibration."
+                "Outstanding expertise handling the central PM-Surya Ghar portal compliance parameters."
                 <span class="quote-author">- Sunita Sharma, Verified Residential Client</span>
             </div>
         </div>
