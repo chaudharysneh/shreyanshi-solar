@@ -190,6 +190,7 @@ Route::middleware(['auth', 'no.cache'])->group(function () {
     // Settings web routes
     Route::get('/settings', [SettingController::class, 'index'])->middleware('main_admin')->name('settings.index');
     Route::put('/settings', [SettingController::class, 'update'])->middleware('main_admin')->name('settings.update');
+    Route::get('/settings/company-stamp-image', [SettingController::class, 'companyStampImage'])->middleware('main_admin')->name('settings.company_stamp.image');
     Route::post('/settings/toggle-integration', [SettingController::class, 'toggleIntegration'])->middleware('main_admin')->name('settings.toggle_integration');
     
     // Table Truncate routes

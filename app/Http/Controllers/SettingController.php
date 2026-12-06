@@ -17,6 +17,15 @@ use Throwable;
 
 class SettingController extends Controller
 {
+    public function companyStampImage()
+    {
+        $path = Setting::where('key', 'company_stamp_path')->value('value');
+        $disk = Storage::disk('public');
+        abort_unless($path && $disk->exists($path), 404);
+
+        return $disk->response($path, null, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function index()
     {
         $settings = Setting::all()->keyBy('key');
@@ -194,6 +203,7 @@ class SettingController extends Controller
             'branch_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'company_qr_code_path' => ['sometimes', 'nullable', 'file', 'mimes:jpeg,png,jpg,gif,svg,webp,avif', 'max:51200'],
             'company_signature_path' => ['sometimes', 'nullable', 'file', 'mimes:jpeg,png,jpg,gif,svg,webp,avif', 'max:51200'],
+            'company_stamp_path' => ['sometimes', 'nullable', 'file', 'image', 'mimes:png,jpeg,jpg', 'max:51200'],
             'show_bank_details' => ['sometimes', 'boolean'],
             'show_company_qr_code' => ['sometimes', 'boolean'],
             'show_company_signature' => ['sometimes', 'boolean'],
@@ -203,6 +213,9 @@ class SettingController extends Controller
         ]);
 
         foreach ($validated as $key => $value) {
+            if ($key === 'company_stamp_path' && !$request->hasFile($key)) {
+                continue;
+            }
             if ($request->hasFile($key)) {
                 $oldSetting = Setting::where('key', $key)->first();
                 if ($oldSetting && $oldSetting->value && Storage::disk('public')->exists($oldSetting->value)) {
