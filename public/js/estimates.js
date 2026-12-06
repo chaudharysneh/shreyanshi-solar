@@ -912,14 +912,13 @@
 
                 const price = parseFloat(priceInput?.value || 0);
                 const discount = parseFloat(document.getElementById('quick_discount')?.value || 0);
-                const subsidy = parseFloat(document.getElementById('quick_subsidy_amount')?.value || 0);
                 const subtotal = price + productsTotal;
                 const taxBreakdown = document.getElementById('quick_apply_gst')?.checked
                     ? getQuickEstimateTaxBreakdown(subtotal)
                     : getQuickEstimateTaxBreakdown(0);
                 const gstAmount = taxBreakdown.totalAmount;
                 const subtotalTaxIncl = subtotal + gstAmount;
-                const finalTotal = subtotal + gstAmount - discount - subsidy;
+                const finalTotal = subtotal + gstAmount - discount;
 
                 subtotalDisplay.textContent = subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 
@@ -1363,7 +1362,7 @@
                 });
             }
 
-            ['quick_price', 'quick_discount', 'quick_subsidy_amount'].forEach(function (fieldId) {
+            ['quick_price', 'quick_discount'].forEach(function (fieldId) {
                 const input = document.getElementById(fieldId);
                 if (!input) {
                     return;
@@ -3750,7 +3749,6 @@
             ? parseFloat(document.getElementById('solar_structure_charges')?.value || 0)
             : 0;
         const discount = parseFloat(document.getElementById('discount')?.value || 0);
-        const subsidy = parseFloat(document.getElementById('subsidy_amount')?.value || 0);
 
         const basePrice = getDocumentPriceMode() === 'base' ? price : price + productsTotal;
         const subtotal = basePrice + structureCharges;
@@ -3759,7 +3757,7 @@
             : getSelectedTaxBreakdown(0);
         const gstAmount = taxBreakdown.totalAmount;
         const subtotalTaxIncl = subtotal + gstAmount;
-        const finalTotal = subtotalTaxIncl - discount - subsidy;
+        const finalTotal = subtotalTaxIncl - discount;
 
         subtotalDisplay.textContent = subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const subtotalTaxInclDisplay = document.getElementById('subtotal_tax_incl_display');
@@ -3906,7 +3904,7 @@
         }
 
         // Attach robust listeners to all key fields
-        const inputs = ['price', 'solar_structure_charges', 'discount', 'subsidy_amount'];
+        const inputs = ['price', 'solar_structure_charges', 'discount'];
         inputs.forEach(function (id) {
             const input = document.getElementById(id);
             if (input) {
