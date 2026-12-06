@@ -10,7 +10,7 @@ class SubsidyBondDocument
         $vendor='SHREYANSHI ENTERPRISES';
         $vendorAddress='SHOP NO 13 R.N. GOLI ARCADE OPP. KOTHE SCHOOL, 70 FEET ROAD SOLAPUR 413006';
         $vendorSign = $vendorImages
-            ? view('documents.partials.subsidy-bond-vendor-sign', ['images' => $vendorImages])->render()
+            ? view('documents.partials.vendor-sign', ['images' => $vendorImages])->render()
             : '';
         return [
             '<p class="center"><b>Annexure 2</b></p><p class="center"><b>Model Draft Agreement between Consumer &amp; Vendor for installation of grid connected rooftop solar (RTS) project under PM – Surya Ghar: Muft Bijli Yojana</b></p><p>This agreement is executed on <b>'.$date.'</b> for design, supply, installation, commissioning and 5-year comprehensive maintenance of RTS project/system along with warranty under PM Surya Ghar: Muft Bijli Yojana</p>',

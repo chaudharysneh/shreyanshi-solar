@@ -1,11 +1,10 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\Setting;
 use App\Services\SubsidyBondDocument;
+use App\Support\DocumentSignatureImages;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class SubsidyBondController extends Controller
 {
@@ -20,7 +19,7 @@ class SubsidyBondController extends Controller
             'format'=>['required','in:word,pdf'],
         ]);
         $word=$data['format']==='word';
-        $pages=$document->pages($data, $word ? [] : $this->vendorImages());
+        $pages=$document->pages($data, $word ? [] : DocumentSignatureImages::fromSettings());
         $filename=trim(preg_replace('/[\\\\\/:*?"<>|\x00-\x1F]/u','-', $data['filename']),'. ');
         $filename=preg_replace('/\.(docx|pdf)$/i','',$filename) ?: 'Subsidy Bond';
         $content=$word ? $document->word($pages) : Pdf::loadView('documents.subsidy-bond',compact('pages'))->setPaper('a4')->output();
@@ -30,27 +29,5 @@ class SubsidyBondController extends Controller
             'Cache-Control'=>'private, no-store',
             'X-Content-Type-Options'=>'nosniff',
         ]);
-    }
-
-    private function vendorImages(): array
-    {
-        $keys = ['stamp' => 'company_stamp_path', 'signature' => 'company_signature_path'];
-        $paths = Setting::whereIn('key', array_values($keys))->pluck('value', 'key');
-        $disk = Storage::disk('public');
-        $images = [];
-
-        foreach ($keys as $name => $key) {
-            $path = $paths->get($key);
-            if (!$path || !$disk->exists($path)) {
-                continue;
-            }
-
-            $mime = $disk->mimeType($path);
-            if (in_array($mime, ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'], true)) {
-                $images[$name] = 'data:' . $mime . ';base64,' . base64_encode($disk->get($path));
-            }
-        }
-
-        return $images;
     }
 }
