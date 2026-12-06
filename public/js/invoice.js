@@ -199,7 +199,7 @@
                                 </div>
                                 <div class="col-12 d-flex justify-content-between align-items-center">
                                     <div class="expand-label"><i class="fa-solid fa-file-invoice"></i> Invoice No :</div>
-                                    <div class="expand-value">#${invoice.invoice_no ?? '-'}</div>
+                                    <div class="expand-value">#${escapeHtml(invoice.invoice_no ?? '-')}</div>
                                 </div>
                                 <div class="col-12 d-flex justify-content-between align-items-center">
                                     <div class="expand-label"><i class="fa-solid fa-calendar-days"></i> Date :</div>

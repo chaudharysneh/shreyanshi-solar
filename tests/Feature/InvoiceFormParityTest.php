@@ -80,6 +80,49 @@ class InvoiceFormParityTest extends TestCase
         return Invoice::latest('id')->firstOrFail();
     }
 
+    public function test_invoice_numbers_can_be_entered_and_changed_but_must_be_unique(): void
+    {
+        $invoice = $this->store(['invoice_no' => 'SOLAR/2026/001']);
+        $this->assertSame('SOLAR/2026/001', $invoice->invoice_no);
+        $other = $this->store();
+        $this->assertSame('INV-00001', $other->invoice_no);
+
+        $controller = app(InvoiceController::class);
+        foreach (['SOLAR/2026/001', 'SOLAR/2026/002'] as $number) {
+            $request = new Request($this->payload(['invoice_no' => $number]));
+            $response = Invoice::withoutEvents(fn () => $controller->update($request, $invoice));
+            $this->assertSame(200, $response->status(), $response->getContent());
+            $this->assertSame($number, $invoice->fresh()->invoice_no);
+        }
+
+        $request = new Request($this->payload(['invoice_no' => $other->invoice_no]));
+        foreach ([$controller->store($request), $controller->update($request, $invoice)] as $response) {
+            $this->assertSame(422, $response->status());
+            $this->assertArrayHasKey('invoice_no', $response->getData(true)['errors']);
+        }
+        $this->assertSame('SOLAR/2026/002', $invoice->fresh()->invoice_no);
+    }
+
+    public function test_invoice_can_be_saved_without_submitting_a_format(): void
+    {
+        $invoiceWithFormat = $this->store();
+        $controller = app(InvoiceController::class);
+        $payload = $this->payload();
+        unset($payload['template_id']);
+
+        $response = Invoice::withoutEvents(fn () => $controller->store(new Request($payload)));
+        $this->assertSame(201, $response->status(), $response->getContent());
+        $invoiceWithoutFormat = Invoice::latest('id')->firstOrFail();
+        $this->assertNull($invoiceWithoutFormat->template_id);
+
+        foreach ([$invoiceWithFormat, $invoiceWithoutFormat] as $invoice) {
+            $templateId = $invoice->template_id;
+            $response = Invoice::withoutEvents(fn () => $controller->update(new Request($payload), $invoice));
+            $this->assertSame(200, $response->status(), $response->getContent());
+            $this->assertSame($templateId, $invoice->fresh()->template_id);
+        }
+    }
+
     public function test_blank_comments_can_be_saved_to_the_template_on_create_and_update(): void
     {
         foreach ([[], ['comment' => null], ['comment' => '']] as $comment) {
@@ -306,17 +349,23 @@ class InvoiceFormParityTest extends TestCase
         $invoice = $this->store();
         $bom = new BomProduct(['product_name' => 'Panel', 'price' => 100]);
         $bom->id = 7; $bom->setRelation('categories', collect());
-        $data = ['customers' => collect(), 'templates' => collect(), 'bomProducts' => collect([$bom]),
+        $data = ['customers' => collect(), 'bomProducts' => collect([$bom]),
             'categories' => collect(), 'subsidies' => collect(), 'gstTaxes' => collect(),
-            'gstRate' => 18, 'estimatePriceMode' => 'bom', 'defaultCurrencyId' => 1, 'invoice' => $invoice];
+            'gstRate' => 18, 'estimatePriceMode' => 'bom', 'defaultCurrencyId' => 1, 'invoice' => $invoice,
+            'nextInvoiceNumber' => \App\Support\DocumentNumber::next('invoice', lockForUpdate: false)];
         foreach (['create', 'edit'] as $mode) {
             $html = view('crm.invoices.'.$mode, $data)->render();
             $dom = new \DOMDocument();
             @$dom->loadHTML($html);
             $xpath = new \DOMXPath($dom);
+            $this->assertSame(
+                $mode === 'create' ? 'INV-00002' : 'INV-00001',
+                $xpath->evaluate('string(//input[@name="invoice_no" and not(@readonly) and not(@disabled)]/@value)')
+            );
             $this->assertSame(1, $xpath->query('//*[@id="invoiceTableDisplay"]')->length);
             $this->assertSame(0, $xpath->query('//*[@id="invoiceTableDisplay"]/ancestor::*[@hidden]')->length);
-            foreach (['Pricing Method', 'Reference#', 'Invoice Format', 'Table display options', 'name="table_display[hsn]"', 'data-price-suggestions-url=', 'HSN/SAC Code', 'Terms &amp; Conditions',
+            $this->assertSame(0, $xpath->query('//*[@name="template_id"]')->length);
+            foreach (['Pricing Method', 'Reference#', 'Table display options', 'name="table_display[hsn]"', 'data-price-suggestions-url=', 'HSN/SAC Code', 'Terms &amp; Conditions',
                 'invoiceEditBomModal', 'invoiceQuickAddBomModal', 'invoice-form.js', 'name="invoice_name"',
                 'name="invoice_date"', 'name="bom_specifications[7][technical]"'] as $section) {
                 $this->assertTrue(str_contains($html, $section), $mode . ' form is missing: ' . $section);

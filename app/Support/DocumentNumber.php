@@ -6,10 +6,14 @@ use App\Models\{Estimate, Invoice, Setting};
 
 class DocumentNumber
 {
-    public static function next(string $kind): string
+    public static function next(string $kind, bool $lockForUpdate = true): string
     {
         $model = $kind === 'invoice' ? new Invoice() : new Estimate();
-        $numbers = $model->newQuery()->withTrashed()->lockForUpdate()->pluck($kind . '_no');
+        $query = $model->newQuery()->withTrashed();
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+        $numbers = $query->pluck($kind . '_no');
         $used = [];
         foreach ($numbers as $number) {
             $pattern = $kind === 'invoice' ? '/^#?INV-(\d+)$/i' : '/^(?:#?EST-)?(\d+)$/i';
