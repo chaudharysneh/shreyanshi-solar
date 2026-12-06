@@ -185,9 +185,6 @@
                 min-width: 0;
                 flex: 0 1 auto;
             }
-            #edit_template_wrapper label.form-label {
-                justify-content: flex-start;
-            }
             #invoiceEditForm .row.g-3 > [class*="col-"] {
                 min-width: 0;
             }
@@ -469,6 +466,14 @@
                         </div>
 
                         <div class="col-6 col-md-4 create-step-1 active-step estimate-form-field-col">
+                            <label class="form-label fw-semibold" for="invoice_no">Invoice Number</label>
+                            <input type="text" name="invoice_no" id="invoice_no"
+                                value="{{ old('invoice_no', $invoice->invoice_no) }}" class="form-control"
+                                maxlength="255">
+                            <div class="invalid-feedback" id="invoice_no-error"></div>
+                        </div>
+
+                        <div class="col-6 col-md-4 create-step-1 active-step estimate-form-field-col">
                             <label for="reference_no" class="form-label fw-semibold">Reference#</label>
                             <input type="text" name="reference_no" id="reference_no" maxlength="255"
                                 value="{{ old('reference_no', $invoice->reference_no) }}"
@@ -524,26 +529,6 @@
                             </select>
                             <div class="invalid-feedback" id="solar_meter_charges-error">Please select solar meter charges
                             </div>
-                        </div>
-
-                        <div class="col-12 col-md-4 create-step-1 active-step estimate-form-field-col" id="edit_template_wrapper">
-                            <label class="form-label fw-semibold w-100 d-flex align-items-center gap-2 mb-1">
-                                <span class="estimate-template-label-group d-inline-flex align-items-center gap-1 min-width-0">
-                                    Invoice Format <span class="text-danger">*</span>
-                                </span>
-                                <a href="#" id="edit_template_link" class="text-primary small text-decoration-none flex-shrink-0 ms-auto d-none" target="_blank" title="Edit selected template">
-                                    Edit
-                                </a>
-                            </label>
-                            <select name="template_id" id="template_id"
-                                class="form-select @error('template_id') is-invalid @enderror" required>
-                                <option value="">Select Invoice Format</option>
-                                @foreach ($templates as $template)
-                                    <option value="{{ $template->id }}" @selected(old('template_id', $invoice->template_id) == $template->id)>
-                                        {{ $template->template_name }}</option>
-                                @endforeach
-                            </select>
-                            <div class="invalid-feedback" id="template_id-error">Please select invoice format</div>
                         </div>
 
                         <div class="col-12 create-step-1 active-step estimate-charges-date-group">
@@ -721,13 +706,7 @@
 
                         <div class="col-lg-6 create-step-3">
                             <div>
-                                <label class="form-label fw-semibold w-100 d-flex align-items-center gap-2 mb-1">
-                                    <span>Comment</span>
-                                    <button type="button" id="edit_template_comment_btn" class="btn btn-link btn-sm text-primary text-decoration-none p-0 ms-auto d-none">
-                                        Edit
-                                    </button>
-                                </label>
-                                <input type="hidden" name="update_template_comment" id="update_template_comment" value="0">
+                                <label class="form-label fw-semibold" for="comment">Comment</label>
                                 <textarea name="comment" id="comment" class="form-control @error('comment') is-invalid @enderror" rows="2"
                                     placeholder="Add any comments...">{{ old('comment', $invoice->comment) }}</textarea>
                                 <div class="invalid-feedback" id="comment-error">
@@ -934,18 +913,6 @@
 
 @push('scripts')
     <script>
-        @php
-            $templateComments = ($templates ?? collect())->mapWithKeys(function ($template) {
-                $formData = is_array($template->form_data) ? $template->form_data : (json_decode($template->form_data ?? '[]', true) ?: []);
-                $comment = is_array($formData['estimate_comment'] ?? null) ? $formData['estimate_comment'] : [];
-                return [
-                    (string) $template->id => [
-                        'active' => (int) ($comment['active'] ?? 0),
-                        'content' => (string) ($comment['content'] ?? ''),
-                    ],
-                ];
-            });
-        @endphp
         window.documentFormConfig = {
             formSelector: '.ajax-invoice-form',
             eventNs: 'invoice',
@@ -954,7 +921,6 @@
             nameLabel: 'invoice name',
             namePrefix: 'INV-',
             defaultRedirect: '/invoices',
-            templateCommentsKey: 'estimateTemplateComments',
             bomQuickAddConfigKey: 'estimateBomQuickAddConfig',
             requireCurrency: false,
             typeErrorMessage: 'Please select invoice type',
@@ -962,7 +928,6 @@
             saveSuccessMessage: 'Invoice saved successfully.',
             saveErrorMessage: 'Something went wrong while submitting the invoice.',
         };
-        window.estimateTemplateComments = @json($templateComments);
         window.subsidiesData = @json($subsidies ?? []);
         window.estimateTaxes = @json($estimateTaxRows);
         window.estimateBomQuickAddConfig = {
@@ -982,7 +947,7 @@
     <script>
         $(document).ready(function() {
             function initSelect2(context = document) {
-                $(context).find('#select_customer, #template_id, .product-select, .product-make').select2({
+                $(context).find('#select_customer, .product-select, .product-make').select2({
                     theme: 'bootstrap-5',
                     width: '100%'
                 });
@@ -1163,40 +1128,6 @@
             // Initial setup
             updateEditWizardUI();
             $(window).resize(updateEditWizardUI);
-            // Quotation template edit link logic
-            const templateSelect = $('#template_id');
-            const editTemplateLink = $('#edit_template_link');
-
-            function updateTemplateEditLink() {
-                const val = templateSelect.val();
-                if (val) {
-                    editTemplateLink.attr('href', '/pdfbuilder/edit/' + val);
-                    editTemplateLink.removeClass('d-none');
-                } else {
-                    editTemplateLink.attr('href', '#');
-                    editTemplateLink.addClass('d-none');
-                }
-            }
-
-            templateSelect.on('change', updateTemplateEditLink);
-            updateTemplateEditLink();
-
-            // Auto-select Invoice Format based on Invoice Type
-            $('#type').on('change', function() {
-                var selectedType = $(this).find('option:selected').text().trim().toLowerCase();
-                if (!selectedType || selectedType === 'select type') return;
-                if (!['residential', 'commercial', 'industrial', 'common meter'].includes(selectedType)) {
-                    selectedType = 'basic';
-                }
-
-                $('#template_id option').each(function() {
-                    var templateName = $(this).text().trim().toLowerCase();
-                    if (templateName === selectedType || templateName === selectedType + ' template') {
-                        $('#template_id').val($(this).val()).trigger('change');
-                        return false;
-                    }
-                });
-            });
         });
     </script>
 @endpush

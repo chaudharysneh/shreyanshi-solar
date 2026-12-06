@@ -9,11 +9,13 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\BomProduct;
 use App\Models\Tax;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class InvoiceController extends ApiBaseController
 {
@@ -133,6 +135,7 @@ class InvoiceController extends ApiBaseController
 
         $validator = Validator::make($request->all(), [
             'customer_id' => 'required|exists:customers,id',
+            'invoice_no' => ['nullable', 'string', 'max:255', Rule::unique('invoices', 'invoice_no')],
             'invoice_name' => 'required|string|min:1',
             'type' => 'required|in:residential,commercial,industrial,common meter,ground mounted,ux template',
             'quantity' => 'required|numeric|gt:0',
@@ -151,7 +154,7 @@ class InvoiceController extends ApiBaseController
             'solar_structure_charges' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
             'subsidy_amount' => 'nullable|numeric|min:0',
-            'template_id' => 'required|exists:pdf_builder_forms,id',
+            'template_id' => 'nullable|exists:pdf_builder_forms,id',
             'solar_meter_charges' => 'required|in:as_per_actual,as_per_client_scope,included',
             'invoice_date' => 'nullable|date',
             'products' => 'nullable|json',
@@ -251,8 +254,9 @@ class InvoiceController extends ApiBaseController
 
             $finalAmount = $subtotal + $gstAmount - $discount - $subsidyAmount;
 
-            // Generate invoice number
-            $invoiceNo = $this->generateNextInvoiceNumber();
+            $invoiceNo = $request->filled('invoice_no')
+                ? $request->input('invoice_no')
+                : $this->generateNextInvoiceNumber();
 
             // Generation data (ROI info from reference code)
             $monthlyBill = $request->input('monthly_electricity_bill', 3000);
@@ -317,6 +321,9 @@ class InvoiceController extends ApiBaseController
 
         } catch (\Exception $e) {
             DB::rollBack();
+            if ($this->isDuplicateInvoiceNumber($e)) {
+                return $this->duplicateInvoiceNumberResponse();
+            }
             Log::error('Invoice creation error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
@@ -349,6 +356,7 @@ class InvoiceController extends ApiBaseController
 
         $validator = Validator::make($request->all(), [
             'customer_id' => 'required|exists:customers,id',
+            'invoice_no' => ['nullable', 'string', 'max:255', Rule::unique('invoices', 'invoice_no')->ignore($invoice)],
             'invoice_name' => 'required|string|min:1',
             'type' => 'required|in:residential,commercial,industrial,common meter,ground mounted,ux template',
             'quantity' => 'required|numeric|gt:0',
@@ -367,7 +375,7 @@ class InvoiceController extends ApiBaseController
             'solar_structure_charges' => 'nullable|numeric|min:0',
             'discount' => 'nullable|numeric|min:0',
             'subsidy_amount' => 'nullable|numeric|min:0',
-            'template_id' => 'required|exists:pdf_builder_forms,id',
+            'template_id' => 'nullable|exists:pdf_builder_forms,id',
             'solar_meter_charges' => 'required|in:as_per_actual,as_per_client_scope,included',
             'invoice_date' => 'nullable|date',
             'products' => 'nullable|json',
@@ -399,7 +407,7 @@ class InvoiceController extends ApiBaseController
             $type = $request->input('type');
             $quantity = (float) $request->input('quantity', 0);
             $price = $useBomPrice ? 0 : (float) $request->input('price', 0);
-            $templateId = (int) $request->input('template_id', 0);
+            $templateId = (int) $request->input('template_id', $invoice->template_id);
             $solarMeterCharges = $request->input('solar_meter_charges', '');
             $solarStructureCharges = (float) ($request->input('solar_structure_charges') ?? 0);
             $invoiceDate = $request->input('invoice_date', now()->format('Y-m-d'));
@@ -502,6 +510,10 @@ class InvoiceController extends ApiBaseController
                 'updated_by' => auth()->id(),
             ];
 
+            if ($request->filled('invoice_no')) {
+                $updateData['invoice_no'] = $request->input('invoice_no');
+            }
+
             foreach (['reference_no', 'terms_conditions', 'bom_specifications', 'table_display'] as $field) {
                 if ($request->exists($field)) {
                     $updateData[$field] = $request->input($field);
@@ -536,6 +548,9 @@ class InvoiceController extends ApiBaseController
 
         } catch (\Exception $e) {
             DB::rollBack();
+            if ($this->isDuplicateInvoiceNumber($e)) {
+                return $this->duplicateInvoiceNumberResponse();
+            }
             Log::error('Invoice update error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
@@ -569,6 +584,20 @@ class InvoiceController extends ApiBaseController
     {
         $customer = Customer::findOrFail($customerId);
         $this->authorize('view', $customer);
+    }
+
+    private function isDuplicateInvoiceNumber(\Exception $exception): bool
+    {
+        return $exception instanceof UniqueConstraintViolationException
+            && preg_match('/invoices_invoice_no_unique|UNIQUE constraint failed: invoices\.invoice_no\b/i', $exception->getPrevious()->getMessage());
+    }
+
+    private function duplicateInvoiceNumberResponse()
+    {
+        return response()->json([
+            'success' => false,
+            'errors' => ['invoice_no' => ['The invoice number has already been taken.']],
+        ], 422);
     }
 
     private function generateNextInvoiceNumber(): string

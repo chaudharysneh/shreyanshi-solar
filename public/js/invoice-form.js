@@ -384,7 +384,15 @@
                 },
                 error: function (xhr) {
                     if (xhr.status === 422 && xhr.responseJSON?.errors) {
-                        showErrors($form, xhr.responseJSON.errors);
+                        const errors = xhr.responseJSON.errors;
+                        if (errors.invoice_no) {
+                            const $number = $form.find('#invoice_no');
+                            const $back = $form.find('.create-prev-btn');
+                            for (let step = 0; step < 2 && !$number.is(':visible') && $back.is(':visible'); step++) {
+                                $back.trigger('click');
+                            }
+                        }
+                        showErrors($form, errors);
                         return;
                     }
 
@@ -1371,7 +1379,7 @@
         const quantity = parseFloat($form.find('[name="quantity"]').val() || 0);
         const price = parseFloat($form.find('[name="price"]').val() || 0);
         const solarMeterCharges = ($form.find('[name="solar_meter_charges"]').val() || '').trim();
-        const templateId = ($form.find('[name="template_id"]').val() || '').trim();
+        const $templateField = $form.find('[name="template_id"]');
         const currencyId = ($form.find('[name="currency_id"]').val() || '').trim();
         const bomProducts = collectBomData();
 
@@ -1410,7 +1418,7 @@
             isValid = false;
         }
 
-        if (!templateId) {
+        if ($templateField.length && !($templateField.val() || '').trim()) {
             setFieldError($form, '[name="template_id"]', 'template_id-error', 'Please select invoice format');
             isValid = false;
         }
@@ -1542,8 +1550,11 @@
             ['[name="type"]', 'type-error', config.typeErrorMessage || 'Please select type', function ($field) { return !!($field.val() || '').trim(); }],
             ['[name="quantity"]', 'quantity-error', 'Please enter valid quantity (kW)', function () { return quantity > 0; }],
             ['[name="solar_meter_charges"]', 'solar_meter_charges-error', 'Please select solar meter charges', function ($field) { return !!($field.val() || '').trim(); }],
-            ['[name="template_id"]', 'template_id-error', 'Please select invoice format', function ($field) { return !!($field.val() || '').trim(); }],
         ];
+
+        if ($form.find('[name="template_id"]').length) {
+            requiredFields.push(['[name="template_id"]', 'template_id-error', 'Please select invoice format', function ($field) { return !!($field.val() || '').trim(); }]);
+        }
 
         if (getDocumentPriceMode() !== 'bom') {
             requiredFields.splice(4, 0, ['[name="price"]', 'price-error', 'Please enter valid price', function () { return price > 0; }]);

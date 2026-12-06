@@ -13,6 +13,7 @@ use App\Models\Technology;
 use App\Models\Warranty;
 use App\Models\Subsidy;
 use App\Models\Tax;
+use App\Support\DocumentNumber;
 use App\Support\DocumentSummaryPresenter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -34,7 +35,6 @@ class InvoiceController extends Controller
         $bomProducts = BomProduct::with('categories')
             ->orderByRaw("CASE UPPER(TRIM(product_name)) WHEN 'SUPPLY AND INSTALLATION' THEN 0 WHEN 'STRUCTURE FABRICATION WORK' THEN 1 ELSE 2 END")
             ->orderBy('product_name')->get();
-        $templates = PdfBuilderForm::orderBy('template_name')->get();
         $categories = Category::orderBy('name')->get();
         $subsidies = Subsidy::active()->get();
         $gstTaxes = Tax::active()->orderBy('name')->orderBy('rate')->get();
@@ -46,7 +46,9 @@ class InvoiceController extends Controller
 
         $estimatePriceMode = \App\Models\Setting::where('key', 'estimate_price_mode')->value('value') === 'base' ? 'base' : 'bom';
 
-        return view('crm.invoices.create', compact('customers', 'bomProducts', 'templates', 'categories', 'subsidies', 'gstRate', 'gstTaxes', 'defaultCurrencyId', 'estimatePriceMode'));
+        $nextInvoiceNumber = DocumentNumber::next('invoice', lockForUpdate: false);
+
+        return view('crm.invoices.create', compact('customers', 'bomProducts', 'categories', 'subsidies', 'gstRate', 'gstTaxes', 'defaultCurrencyId', 'estimatePriceMode', 'nextInvoiceNumber'));
     }
 
     public function edit(Invoice $invoice)
@@ -57,7 +59,6 @@ class InvoiceController extends Controller
         $bomProducts = BomProduct::with('categories')
             ->orderByRaw("CASE UPPER(TRIM(product_name)) WHEN 'SUPPLY AND INSTALLATION' THEN 0 WHEN 'STRUCTURE FABRICATION WORK' THEN 1 ELSE 2 END")
             ->orderBy('product_name')->get();
-        $templates = PdfBuilderForm::orderBy('template_name')->get();
         $categories = Category::orderBy('name')->get();
         $subsidies = Subsidy::active()->get();
         $gstTaxes = Tax::active()->orderBy('name')->orderBy('rate')->get();
@@ -69,7 +70,7 @@ class InvoiceController extends Controller
 
         $estimatePriceMode = $this->resolveInvoicePriceMode($invoice);
 
-        return view('crm.invoices.edit', compact('invoice', 'customers', 'bomProducts', 'templates', 'categories', 'subsidies', 'gstRate', 'gstTaxes', 'defaultCurrencyId', 'estimatePriceMode'));
+        return view('crm.invoices.edit', compact('invoice', 'customers', 'bomProducts', 'categories', 'subsidies', 'gstRate', 'gstTaxes', 'defaultCurrencyId', 'estimatePriceMode'));
     }
 
     // status update
@@ -265,7 +266,8 @@ class InvoiceController extends Controller
             $pdf->setPaper('A4', 'portrait');
         }
 
-        $filename = 'invoice-' . ($invoice->invoice_no ?: $invoice->id) . '.pdf';
+        $fileNumber = preg_replace('/[^a-zA-Z0-9._-]+/', '-', $invoice->invoice_no ?? '');
+        $filename = 'invoice-' . ($fileNumber !== '' ? $fileNumber : $invoice->id) . '.pdf';
         return response($pdf->output(), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="' . $filename . '"',
