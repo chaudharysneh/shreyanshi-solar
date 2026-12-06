@@ -561,7 +561,7 @@
                         <div class="col-12 create-step-2">
                             <label class="form-label fw-semibold">BOM (Bill Of Material)</label>
                             <div class="bom-section bg-light rounded-3 p-2 border">
-                                <div id="bomContainer" style="max-height:60vh;overflow-y:auto;overflow-x:hidden;padding-right:8px;">
+                                <div id="bomContainer" data-prefill-defaults="true" style="max-height:60vh;overflow-y:auto;overflow-x:hidden;padding-right:8px;">
                                     <div class="bom-row mb-3 p-3 bg-white border rounded shadow-sm">
                                             <div class="bom-row-grid" @style([$estimatePriceMode === 'base' ? 'grid-template-columns: minmax(180px, 2fr) minmax(130px, 1.2fr) minmax(90px, .7fr) minmax(70px, auto)' : ''])>
                                             <div>
@@ -574,6 +574,7 @@
                                                         @if (isset($bomProducts))
                                                             @foreach ($bomProducts as $bom)
                                                                 <option value="{{ $bom->id }}"
+                                                                    data-estimate-default="{{ $bom->estimate_default ? '1' : '0' }}"
                                                                     data-name="{{ $bom->product_name }}"
                                                                     data-hsn="{{ $bom->hsn_sac ?? "" }}"
                                                                     data-desc="{{ $bom->description ?? '' }}"
@@ -706,17 +707,16 @@
                                     <input type="number" name="discount" id="discount" value="0" step="1" class="input-small">
                                 </div>
 
-                                <div class="totals-row">
-                                    <span class="fw-semibold crm-label-with-icon" style="font-size: 15px;"><i class="fa-solid fa-money-bill crm-label-icon" aria-hidden="true"></i>Subsidy:</span>
-                                    <input type="number" name="subsidy_amount" id="subsidy_amount" value="{{ old('subsidy_amount', 0) }}"
-                                        step="1" class="input-small">
-                                </div>
-
                                 <hr class="my-2">
 
                                 <div class="totals-row total-row mb-0">
                                     <span class="h6 mb-0 fw-bold">Total Payable:</span>
                                     <span id="final_total_display" class="h5 mb-0 fw-bold">0.00</span>
+                                </div>
+                                <div class="totals-row mt-2 text-muted small">
+                                    <label for="subsidy_amount">Subsidy (for information)</label>
+                                    <input type="text" name="subsidy_amount" id="subsidy_amount" value="{{ old('subsidy_amount', 0) }}"
+                                        class="form-control-plaintext text-end w-auto p-0" readonly>
                                 </div>
                             </div>
                         </div>

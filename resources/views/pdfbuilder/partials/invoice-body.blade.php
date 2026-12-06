@@ -135,8 +135,10 @@
                         @endforeach
                         @if ($summarySolarStructureCharges > 0)<tr><td>Structure Charges (₹)</td><td class="number">{{ number_format($summarySolarStructureCharges, 2) }}</td></tr>@endif
                         @if ($summaryDiscount > 0)<tr><td>Discount (₹)</td><td class="number">-{{ number_format($summaryDiscount, 2) }}</td></tr>@endif
-                        @if ($summarySubsidy > 0)<tr><td>Subsidy (₹)</td><td class="number">-{{ number_format($summarySubsidy, 2) }}</td></tr>@endif
                         <tr class="grand-total"><td><strong>Grand Total (₹)</strong></td><td class="number"><strong>{{ number_format($summaryNetPayable, 2) }}</strong></td></tr>
+                        @if (!empty($showInvoiceSubsidyAmount) && $summarySubsidy > 0)
+                            <tr><td>Subsidy (for information)</td><td class="number">{{ number_format($summarySubsidy, 2) }}</td></tr>
+                        @endif
                     </table>
                 </td>
             </tr>
@@ -149,7 +151,7 @@
             <tr>
                 <td colspan="2" style="vertical-align:bottom;height:70px;">
                     <strong class="payable">Total Payable (₹): {{ number_format($summaryNetPayable, 2) }}</strong><br>
-                    @if ($summarySubsidy > 0)Subsidy amount to be credited to the client's account.<br>@endif
+                    @if (empty($showInvoiceSubsidyAmount) && $summarySubsidy > 0)Subsidy amount to be credited to the client's account.<br>@endif
                     This is a computer-generated {{ !empty($bankQuoteOnly) ? 'quotation' : 'invoice' }}. E. &amp; O. E.
                 </td>
                 <td class="signature" style="text-align:center;">For, {{ $summaryCompanyName }}<br><br><br><br><strong>Authorised Signatory</strong></td>

@@ -590,9 +590,8 @@ class EstimateController extends Controller
                 $invoiceDate = now()->format('Y-m-d');
                 $invoiceAmount = $estimate->amount;
                 $estimatePayable = $estimate->total + $estimate->gst_amount - $estimate->discount;
-                if (round((float) $invoiceAmount, 2) === round($estimatePayable, 2)) {
-                    // Older estimates already stored the subsidy deduction in their amount.
-                    $invoiceAmount -= $estimate->subsidy_amount;
+                if ($estimate->subsidy_amount > 0 && round((float) $invoiceAmount, 2) === round($estimatePayable - $estimate->subsidy_amount, 2)) {
+                    $invoiceAmount = $estimatePayable;
                 }
                 $invoice = Invoice::create([
                     'currency_id' => \App\Support\DocumentCurrency::idForCode($estimate->currency ?: \App\Support\DocumentCurrency::defaultCode()),

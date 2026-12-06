@@ -304,7 +304,7 @@ class DocumentSummaryPresenter
         $summaryShowGst = ((float) $summaryGstAmount > 0) || ((float) $summaryGstRate > 0);
         $summaryShowBomTaxes = !empty($summaryBreakupLines) && $summaryBomTaxTotal > 0;
         $summaryInvoiceSubtotal = $summaryBaseCost + $summaryBomTotal + $summaryBomTaxTotal + $summarySolarStructureCharges - $summaryDiscount;
-        $summaryNetPayable = $summaryInvoiceSubtotal - $summarySubsidy;
+        $summaryNetPayable = $summaryInvoiceSubtotal;
 
         $summaryBankFields = array_values(array_filter([
             ['label' => 'A/C Name', 'value' => $companySettings['account_name'] ?? ''],

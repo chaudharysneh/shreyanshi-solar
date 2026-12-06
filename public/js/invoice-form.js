@@ -1882,20 +1882,30 @@
             });
         });
 
-        if (container.dataset.prefillAll === 'true') {
-            const firstRow = container.querySelector('.bom-row');
+        const firstRow = container.querySelector('.bom-row');
+        const firstProduct = firstRow?.querySelector('.product-select');
+        if (container.dataset.prefillDefaults === 'true' && firstProduct && !firstProduct.value) {
+            const defaults = Array.from(firstProduct.options)
+                .filter(option => option.value && option.dataset.estimateDefault === '1');
+            if (!defaults.length) return;
+
             const template = firstRow.cloneNode(true);
-            const productIds = Array.from(firstRow.querySelector('.product-select').options)
-                .map(option => option.value).filter(Boolean);
             prefillingBomRows = true;
-            productIds.forEach(function (id, index) {
+            defaults.forEach(function (option, index) {
                 const row = index === 0 ? firstRow : template.cloneNode(true);
                 if (index > 0) container.appendChild(row);
                 row.querySelector('.delete-bom-row').style.display = 'block';
                 row.querySelector('.delete-bom-row').setAttribute('aria-label', 'Remove BOM item');
-                $(row.querySelector('.product-select')).val(id).trigger('change');
+                $(row.querySelector('.product-select')).val(option.value).trigger('change');
                 const make = row.querySelector('.product-make');
-                if (make.options.length > 1) make.selectedIndex = 1;
+                const names = JSON.parse(option.dataset.categories || '[]');
+                if (!make.disabled && names.length) {
+                    const combined = names.join(', ');
+                    if (!Array.from(make.options).some(item => item.value === combined)) {
+                        make.add(new Option(combined, combined));
+                    }
+                    $(make).val(combined).trigger('change');
+                }
             });
             prefillingBomRows = false;
             calculateTotals();
@@ -2163,7 +2173,6 @@
             ? parseFloat(document.getElementById('solar_structure_charges')?.value || 0)
             : 0;
         const discount = parseFloat(document.getElementById('discount')?.value || 0);
-        const subsidy = parseFloat(document.getElementById('subsidy_amount')?.value || 0);
 
         const basePrice = getDocumentPriceMode() === 'base' ? price : price + productsTotal;
         const subtotal = basePrice + structureCharges;
@@ -2172,7 +2181,7 @@
             : getSelectedTaxBreakdown(0);
         const gstAmount = taxBreakdown.totalAmount;
         const subtotalTaxIncl = subtotal + gstAmount;
-        const finalTotal = subtotalTaxIncl - discount - subsidy;
+        const finalTotal = subtotalTaxIncl - discount;
 
         subtotalDisplay.textContent = subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const subtotalTaxInclDisplay = document.getElementById('subtotal_tax_incl_display');
@@ -2319,7 +2328,7 @@
         }
 
         // Attach robust listeners to all key fields
-        const inputs = ['price', 'solar_structure_charges', 'discount', 'subsidy_amount'];
+        const inputs = ['price', 'solar_structure_charges', 'discount'];
         inputs.forEach(function (id) {
             const input = document.getElementById(id);
             if (input) {

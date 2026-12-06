@@ -153,10 +153,12 @@ class InvoiceFormParityTest extends TestCase
             'summaryHasQr' => false, 'summaryHasComment' => false,
         ]))->render();
         foreach (['Billing Address', 'Shipping Address', 'Item &amp; Description', 'Bank Details',
-            'Total Invoice Amount in Words', 'Authorised Signatory', '008541', '236.00', '256.00',
-            'Invoice-specific terms', 'Rupees Two Hundred Fifty Six Only'] as $text) {
+            'Total Invoice Amount in Words', 'Authorised Signatory', '008541', '236.00', '276.00',
+            'Invoice-specific terms', 'Rupees Two Hundred Seventy Six Only', "Subsidy amount to be credited to the client's account."] as $text) {
             $this->assertStringContainsString($text, $html);
         }
+        $this->assertStringNotContainsString('Subsidy (₹)', $html);
+        $this->assertStringNotContainsString('-20.00', $html);
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML('<html><meta charset="UTF-8"><body>'.$html.'</body></html>')->setPaper('a4');
         $this->assertStringStartsWith('%PDF-', $pdf->output());
         $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
@@ -166,7 +168,10 @@ class InvoiceFormParityTest extends TestCase
             ])->render();
             $this->assertStringContainsString('Billing Address', $viewHtml);
             $this->assertStringContainsString('Shipping Address', $viewHtml);
-            $this->assertStringContainsString('256.00', $viewHtml);
+            $this->assertStringContainsString('276.00', $viewHtml);
+            if ($documentKind === 'invoice') {
+                $this->assertStringContainsString('Subsidy (for information)', $viewHtml);
+            }
         }
     }
 
@@ -195,7 +200,7 @@ class InvoiceFormParityTest extends TestCase
         $this->assertStringNotContainsString('Custom panel description', $html);
         $this->assertStringNotContainsString('9.00%', $html);
         $this->assertStringContainsString('Panel', $html);
-        $this->assertStringContainsString('256.00', $html);
+        $this->assertStringContainsString('276.00', $html);
         $amount = $invoice->amount;
 
         // Existing clients that omit display settings must preserve the saved choices.
@@ -285,7 +290,7 @@ class InvoiceFormParityTest extends TestCase
         $this->assertEquals(0, $invoice->price);
         $this->assertEquals(250, $invoice->total);
         $this->assertEquals(36, $invoice->gst_amount);
-        $this->assertEquals(256, $invoice->amount);
+        $this->assertEquals(276, $invoice->amount);
         $this->assertSame('bom', $invoice->price_mode);
         $this->assertSame('REF-001', $invoice->reference_no);
         $this->assertSame('Invoice-specific terms', $invoice->terms_conditions);
@@ -308,7 +313,7 @@ class InvoiceFormParityTest extends TestCase
         $this->assertSame('base', $invoice->price_mode);
         $this->assertEquals(1050, $invoice->total);
         $this->assertEquals(189, $invoice->gst_amount);
-        $this->assertEquals(1209, $invoice->amount);
+        $this->assertEquals(1229, $invoice->amount);
         $this->assertEquals(0, $invoice->product_name[0]['price']);
         $this->assertEquals(0, $invoice->product_name[0]['tax_rate']);
         $this->assertSame('REF-002', $invoice->reference_no);
@@ -321,7 +326,7 @@ class InvoiceFormParityTest extends TestCase
         $invoice = $this->store(['price_mode' => 'base', 'price' => 1000, 'global_tax_rate' => 18, 'apply_gst' => 0]);
         $this->assertEquals(1050, $invoice->total);
         $this->assertEquals(0, $invoice->gst_amount);
-        $this->assertEquals(1020, $invoice->amount);
+        $this->assertEquals(1040, $invoice->amount);
         $this->assertNull($invoice->gst_breakdown);
     }
 
@@ -333,9 +338,23 @@ class InvoiceFormParityTest extends TestCase
             $this->payload(['discount' => 100, 'reference_no' => 'Must not save'])
         ), $invoice));
         $this->assertSame(422, $response->status());
-        $this->assertEquals(256, $invoice->fresh()->amount);
+        $this->assertEquals(276, $invoice->fresh()->amount);
         $this->assertSame('REF-001', $invoice->fresh()->reference_no);
         $this->assertSame(0, DB::transactionLevel());
+    }
+
+    public function test_legacy_invoice_with_finance_can_be_edited_without_changing_its_booked_amount(): void
+    {
+        $invoice = $this->store();
+        DB::table('invoices')->where('id', $invoice->id)->update(['amount' => 256]);
+        DB::table('invoice_finance_plans')->insert(['invoice_id' => $invoice->id]);
+
+        $response = Invoice::withoutEvents(fn () => app(InvoiceController::class)->update(new Request(
+            $this->payload(['reference_no' => 'Revised reference'])
+        ), $invoice));
+        $this->assertSame(200, $response->status(), $response->getContent());
+        $this->assertEquals(256, $invoice->fresh()->amount);
+        $this->assertSame('Revised reference', $invoice->fresh()->reference_no);
     }
 
     public function test_missing_bom_does_not_leave_an_open_transaction(): void
