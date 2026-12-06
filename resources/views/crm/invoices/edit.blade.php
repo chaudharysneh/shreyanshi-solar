@@ -594,10 +594,18 @@
                                     <input type="search" id="estimateBomSearch" class="form-control" placeholder="Search BOM by name..." autocomplete="off" aria-controls="bomContainer">
                                 </div>
                                 <div id="estimateBomSearchEmpty" class="text-muted text-center py-3 d-none" role="status">No matching BOMs found.</div>
+                                @php
+                                    $bomProductsById = $bomProducts->keyBy('id');
+                                @endphp
+                                <template id="invoiceBomOptions">
+                                    @foreach ($bomProducts as $bom)
+                                        @include('crm.invoices.partials.bom-option', ['bom' => $bom])
+                                    @endforeach
+                                </template>
                                 <div id="bomContainer" style="max-height:60vh;overflow-y:auto;overflow-x:hidden;padding-right:8px;">
                                     @foreach ($selectedProducts as $index => $selectedProduct)
                                         @php
-                                            $selectedBom = $bomProducts->firstWhere('id', $selectedProduct['product_id'] ?? null);
+                                            $selectedBom = $bomProductsById->get($selectedProduct['product_id'] ?? '');
                                             $selectedUnitPrice = $selectedProduct['price'] ?? ($selectedBom->price ?? 0);
                                             $selectedQuantity = $selectedProduct['quantity'] ?? 0;
                                             $selectedTaxRate = (float) ($selectedProduct['tax_rate'] ?? 0);
@@ -612,20 +620,9 @@
                                                     <div class="d-flex align-items-start gap-2">
                                                         <select name="service[]" class="form-select product-select" required>
                                                             <option value="">Select BOM</option>
-                                                            @foreach ($bomProducts as $bom)
-                                                                <option value="{{ $bom->id }}"
-                                                                    data-name="{{ $bom->product_name }}"
-                                                                    data-hsn="{{ $bom->hsn_sac ?? "" }}"
-                                                                    data-desc="{{ $bom->description ?? '' }}"
-                                                                    data-categories='{{ json_encode($bom->categories->pluck('name')->toArray()) }}'
-                                                                    data-price="{{ $bom->price ?? 0 }}"
-                                                                    data-meter="{{ $bom->meter ?? '' }}"
-                                                                    data-nos="{{ $bom->nos ?? '' }}"
-                                                                    data-tax-rate="{{ $bom->tax_rate ?? 0 }}"
-                                                                    @selected((string) ($selectedProduct['product_id'] ?? '') === (string) $bom->id)>
-                                                                    {{ $bom->product_name }}
-                                                                </option>
-                                                            @endforeach
+                                                            @if ($selectedBom)
+                                                                @include('crm.invoices.partials.bom-option', ['bom' => $selectedBom, 'selected' => true])
+                                                            @endif
                                                         </select>
                                                         <button type="button" class="btn btn-outline-primary edit-bom-link d-none flex-shrink-0" style="width: 38px; height: 38px; padding: 0;" title="Edit selected BOM">
                                                             <i class="fa-solid fa-pencil" aria-hidden="true"></i>
@@ -646,7 +643,7 @@
                                                 </div>
                                                 <div>
                                                     <label class="form-label small fw-semibold"><i class="fa-solid fa-hashtag crm-label-icon" aria-hidden="true"></i>HSN/SAC</label>
-                                                    <input type="text" name="product_hsn_sac[]" class="form-control product-hsn-sac mt-1" value="{{ $selectedProduct['hsn_sac'] ?? optional($bomProducts->firstWhere('id', $selectedProduct['product_id'] ?? null))->hsn_sac ?? '' }}" placeholder="HSN/SAC Code">
+                                                    <input type="text" name="product_hsn_sac[]" class="form-control product-hsn-sac mt-1" value="{{ $selectedProduct['hsn_sac'] ?? $selectedBom?->hsn_sac ?? '' }}" placeholder="HSN/SAC Code">
                                                 </div>
                                                 <div>
                                                     <label class="form-label small fw-semibold product-qty-label"><i class="fa-solid fa-cubes-stacked crm-label-icon" aria-hidden="true"></i>Qty <span class="text-danger">*</span></label>
@@ -778,6 +775,7 @@
                             value="{{ old('status', $invoice->status) }}">
                     </div>
 
+                    <div class="alert alert-danger mt-3 mb-0" data-invoice-save-error role="alert" hidden></div>
                     <div class="mt-4 pt-4 border-top d-flex flex-sm-row justify-content-end gap-2 form-actions">
                         <a href="{{ route('invoices.index') }}" class="btn btn-outline-dark-blue d-none d-md-inline-block">Cancel</a>
                         <button type="button" class="btn btn-outline-dark-blue mobile-create-wizard-btn create-prev-btn" style="display: none !important;">Back</button>

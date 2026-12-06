@@ -31,7 +31,7 @@ class InvoiceController extends Controller
     public function create()
     {
         $this->authorize('create', Invoice::class);
-        $customers = Customer::visibleTo(auth()->user())->orderBy('name')->get();
+        $customers = Customer::visibleTo(auth()->user())->orderBy('name')->get(['id', 'name']);
         $bomProducts = BomProduct::with('categories')
             ->orderByRaw("CASE UPPER(TRIM(product_name)) WHEN 'SUPPLY AND INSTALLATION' THEN 0 WHEN 'STRUCTURE FABRICATION WORK' THEN 1 ELSE 2 END")
             ->orderBy('product_name')->get();
@@ -54,8 +54,7 @@ class InvoiceController extends Controller
     public function edit(Invoice $invoice)
     {
         $this->authorize('update', $invoice);
-        $invoice->load('items');
-        $customers = Customer::visibleTo(auth()->user())->orderBy('name')->get();
+        $customers = Customer::visibleTo(auth()->user())->orderBy('name')->get(['id', 'name']);
         $bomProducts = BomProduct::with('categories')
             ->orderByRaw("CASE UPPER(TRIM(product_name)) WHEN 'SUPPLY AND INSTALLATION' THEN 0 WHEN 'STRUCTURE FABRICATION WORK' THEN 1 ELSE 2 END")
             ->orderBy('product_name')->get();

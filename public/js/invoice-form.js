@@ -324,32 +324,31 @@
 
         documentFormInitialized = true;
 
-        initBomHandlers();
-        initCalculations();
-        initEstimateSuggestions(form);
-        initQuickAddBom();
-        initDocumentNameFromCustomer();
-        initTemplateCommentAutofill();
-        initEstimatePriceModeSelector();
-        applyEstimatePriceMode(form);
-
         const eventNs = config.eventNs || 'document';
-        $('body').off('submit.' + eventNs).on('submit.' + eventNs, config.formSelector, function (e) {
+        form.addEventListener('submit', function (e) {
             e.preventDefault();
             const $form = $(this);
             const btn = $form.find('button[type="submit"]');
             const originalText = btn.data('original-text') || btn.html();
-                    btn.data('original-text', originalText);
+            btn.data('original-text', originalText);
 
+            const saveError = form.querySelector('[data-invoice-save-error]');
+            if (saveError) saveError.hidden = true;
             clearErrors($form);
 
             if (!runExactValidation($form)) {
                 this.classList.add('was-validated');
+                showSaveError(saveError, 'Review the highlighted invoice fields and try again.');
                 return;
             }
 
             const bomProducts = collectBomData();
             const formData = new FormData(this);
+            if (config.nameField === 'invoice_name') {
+                // The invoice API reads these line items from the products JSON.
+                ['service', 'product_make', 'product_description', 'product_hsn_sac', 'product_qty', 'product_price', 'product_tax_rate']
+                    .forEach(field => formData.delete(field + '[]'));
+            }
             const totalTaxRate = getSelectedTaxBreakdown(null).totalRate;
             formData.set('price_mode', getDocumentPriceMode());
             formData.set('products', JSON.stringify(bomProducts));
@@ -375,11 +374,16 @@
                 },
                 success: function (response) {
                     const activeConfig = getActiveDocumentFormConfig();
+                    const redirect = response.redirect || activeConfig.defaultRedirect;
+                    if (activeConfig.nameField === 'invoice_name') {
+                        window.location.href = redirect;
+                        return;
+                    }
                     if (typeof window.showAlert === 'function') {
                         window.showAlert('success', response.message || activeConfig.saveSuccessMessage, 'Success!');
                     }
                     setTimeout(function () {
-                        window.location.href = response.redirect || activeConfig.defaultRedirect;
+                        window.location.href = redirect;
                     }, 300);
                 },
                 error: function (xhr) {
@@ -393,12 +397,15 @@
                             }
                         }
                         showErrors($form, errors);
+                        showSaveError(saveError, Object.values(errors).flat().join(' '));
                         return;
                     }
 
                     const activeConfig = getActiveDocumentFormConfig();
                     const message = xhr.responseJSON?.message || activeConfig.saveErrorMessage;
-                    if (typeof window.showAlert === 'function') {
+                    if (saveError) {
+                        showSaveError(saveError, message);
+                    } else if (typeof window.showAlert === 'function') {
                         window.showAlert('error', message);
                     }
                 },
@@ -407,6 +414,15 @@
                 },
             });
         });
+
+        initBomHandlers();
+        initCalculations();
+        initEstimateSuggestions(form);
+        initQuickAddBom();
+        initDocumentNameFromCustomer();
+        initTemplateCommentAutofill();
+        initEstimatePriceModeSelector();
+        applyEstimatePriceMode(form);
 
         $('body').off('input.' + eventNs + ' change.' + eventNs).on('input.' + eventNs + ' change.' + eventNs, config.formSelector + ' input, ' + config.formSelector + ' select, ' + config.formSelector + ' textarea', function () {
             const $field = $(this);
@@ -1087,7 +1103,10 @@
         }
         const price = formatStepOneInputValue(product.price || 0);
 
-        document.querySelectorAll('.product-select').forEach(function (select) {
+        const catalog = document.getElementById('invoiceBomOptions')?.content;
+        const optionTargets = Array.from(document.querySelectorAll('.product-select'));
+        if (catalog) optionTargets.push(catalog);
+        optionTargets.forEach(function (select) {
             let option = select.querySelector('option[value="' + product.id + '"]');
             if (!option) {
                 option = new Option(product.product_name || 'New BOM', product.id, false, false);
@@ -1259,6 +1278,13 @@
         hideProductsError();
     }
 
+    function showSaveError(container, message) {
+        if (!container) return;
+        container.textContent = message;
+        container.hidden = false;
+        container.scrollIntoView({ block: 'nearest' });
+    }
+
     function showErrors($form, errors) {
         Object.keys(errors).forEach(function (field) {
             if (field === 'products') {
@@ -1381,8 +1407,6 @@
         const solarMeterCharges = ($form.find('[name="solar_meter_charges"]').val() || '').trim();
         const $templateField = $form.find('[name="template_id"]');
         const currencyId = ($form.find('[name="currency_id"]').val() || '').trim();
-        const bomProducts = collectBomData();
-
         if (!customerId) {
             setFieldError($form, '[name="customer_id"]', 'customer_id-error', 'Please select a customer');
             isValid = false;
@@ -1626,6 +1650,7 @@
             }, 0);
         });
         const bomSearch = document.getElementById('estimateBomSearch');
+        const bomOptions = document.getElementById('invoiceBomOptions');
         let searchTimer;
         if (bomSearch) {
             const filterBomRows = () => {
@@ -1646,7 +1671,7 @@
                 searchTimer = setTimeout(() => { filterBomRows(); container.scrollTop = 0; }, 120);
             });
             $(container).on('change', '.product-select', filterBomRows);
-            new MutationObserver(filterBomRows).observe(container, { childList: true, subtree: true, characterData: true });
+            new MutationObserver(filterBomRows).observe(container, { childList: true });
         }
         let prefillingBomRows = false;
 
@@ -1742,6 +1767,14 @@
         $(container).on('select2:opening', '.product-select', function (event) {
             if (!validateTopFieldsBeforeBom(true)) {
                 event.preventDefault();
+                return;
+            }
+
+            if (bomOptions && !this.dataset.catalogLoaded) {
+                const selectedValue = this.value;
+                this.replaceChildren(this.options[0], bomOptions.content.cloneNode(true));
+                this.value = selectedValue;
+                this.dataset.catalogLoaded = 'true';
             }
         });
 
@@ -1793,6 +1826,11 @@
             }
 
             const newRow = firstRow.cloneNode(true);
+            if (bomOptions) {
+                const select = newRow.querySelector('.product-select');
+                select.replaceChildren(select.options[0]);
+                delete select.dataset.catalogLoaded;
+            }
             delete newRow.dataset.bomSpecifications;
             newRow.classList.remove('bom-without-make', 'd-none');
             // A search must not hide the newly added, unselected row.
@@ -2564,16 +2602,21 @@
                             window.bomSpecificationDefaults[bomId] = window.getEstimateBomSpecifications(row, bomId);
 
                             // Also update the original option in ALL BOM selects
-                            document.querySelectorAll('.product-select option[value="' + bomId + '"], .quick-bom-select option[value="' + bomId + '"]').forEach(opt => {
+                            const options = Array.from(document.querySelectorAll('.product-select option[value="' + bomId + '"], .quick-bom-select option[value="' + bomId + '"]'));
+                            const catalogOption = document.getElementById('invoiceBomOptions')?.content.querySelector('option[value="' + bomId + '"]');
+                            if (catalogOption) options.push(catalogOption);
+                            options.forEach(opt => {
                                 opt.dataset.name = name;
                                 opt.dataset.desc = description;
                                 opt.dataset.hsn = hsnSac;
                                 opt.dataset.price = price;
+                                opt.dataset.taxRate = taxRate;
                                 if (categoryName) {
                                     opt.dataset.categories = JSON.stringify([categoryName]);
                                 }
                                 opt.textContent = name;
                             });
+                            $('#estimateBomSearch').trigger('input');
                             // Re-trigger select2 if used
                             if (window.jQuery) {
                                 window.jQuery('.product-select, .quick-bom-select').trigger('change.select2');
@@ -2699,53 +2742,6 @@
             }
         }
 
-        // Intercept form submission to include products JSON
-        document.addEventListener('submit', function(e) {
-            const form = e.target;
-            if (form.classList.contains('ajax-invoice-form')) {
-                const products = [];
-                form.querySelectorAll('.bom-row').forEach(row => {
-                    const select = row.querySelector('.product-select');
-                    const bomId = select ? select.value : '';
-                    if (!bomId) return;
-
-                    const option = select.options[select.selectedIndex];
-
-                    const makeSelect = row.querySelector('.product-make');
-                    const categoryName = makeSelect && makeSelect.options[makeSelect.selectedIndex] ?
-                        (makeSelect.options[makeSelect.selectedIndex].dataset.name || makeSelect.options[makeSelect.selectedIndex].text) : '';
-
-                    const qtyInput = row.querySelector('input[name="product_qty[]"]');
-                    const priceInput = row.querySelector('.product-price');
-                    const taxSelect = row.querySelector('.product-tax-rate');
-                    const taxLabel = taxSelect && taxSelect.options[taxSelect.selectedIndex] ? taxSelect.options[taxSelect.selectedIndex].dataset.label : '';
-
-                    products.push({
-                    ...(window.getEstimateBomSpecifications?.(row, row.querySelector('.product-select, .quick-bom-select')?.value) || {}),
-                        product_id: bomId,
-                        hsn_sac: row.querySelector('.product-hsn-sac')?.value ?? option.dataset.hsn ?? '',
-                        name: option.dataset.name || '',
-                        description: row.querySelector('.product-description')?.value ?? option.dataset.desc ?? '',
-                        category_name: categoryName,
-                        quantity: qtyInput ? parseFloat(qtyInput.value || 0) : 0,
-                        price: priceInput ? parseFloat(priceInput.value || 0) : 0,
-                        tax_rate: taxSelect ? parseFloat(taxSelect.value || 0) : 0,
-                        tax_label: taxLabel
-                    });
-                });
-
-                if (products.length > 0) {
-                    let hiddenInput = form.querySelector('input[name="products"]');
-                    if (!hiddenInput) {
-                        hiddenInput = document.createElement('input');
-                        hiddenInput.type = 'hidden';
-                        hiddenInput.name = 'products';
-                        form.appendChild(hiddenInput);
-                    }
-                    hiddenInput.value = JSON.stringify(products);
-                }
-            }
-        });
         document.getElementById('invoiceEditBomModal')?.addEventListener('hidden.bs.modal', function () {
             if (document.querySelectorAll('.modal.show').length > 0) {
                 document.body.classList.add('modal-open');
