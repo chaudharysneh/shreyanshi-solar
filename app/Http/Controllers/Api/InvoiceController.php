@@ -524,7 +524,10 @@ class InvoiceController extends ApiBaseController
                 $updateData['attach_file'] = $attachFile;
             }
 
-            if (($invoice->financePlan()->exists() || $invoice->payments()->exists()) && (round((float)$invoice->amount,2)!==round((float)$finalAmount,2) || (int)$invoice->customer_id!==(int)$customerId || (int)$invoice->currency_id!==(int)$currencyId)) {
+            $financeDetailsChanged = round((float) $invoice->amount, 2) !== round((float) $finalAmount, 2)
+                || (int) $invoice->customer_id !== (int) $customerId
+                || (int) $invoice->currency_id !== (int) $currencyId;
+            if ($financeDetailsChanged && ($invoice->financePlan()->exists() || $invoice->payments()->exists())) {
                 DB::rollBack();
                 return response()->json(['success'=>false,'errors'=>['amount'=>['This invoice has finance records. Its total, customer and currency cannot be changed while those records exist.']]],422);
             }

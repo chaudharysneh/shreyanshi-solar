@@ -349,7 +349,9 @@ class InvoiceFormParityTest extends TestCase
         $invoice = $this->store();
         $bom = new BomProduct(['product_name' => 'Panel', 'price' => 100]);
         $bom->id = 7; $bom->setRelation('categories', collect());
-        $data = ['customers' => collect(), 'bomProducts' => collect([$bom]),
+        $otherBom = new BomProduct(['product_name' => 'Inverter', 'price' => 150]);
+        $otherBom->id = 8; $otherBom->setRelation('categories', collect());
+        $data = ['customers' => collect(), 'bomProducts' => collect([$bom, $otherBom]),
             'categories' => collect(), 'subsidies' => collect(), 'gstTaxes' => collect(),
             'gstRate' => 18, 'estimatePriceMode' => 'bom', 'defaultCurrencyId' => 1, 'invoice' => $invoice,
             'nextInvoiceNumber' => \App\Support\DocumentNumber::next('invoice', lockForUpdate: false)];
@@ -358,6 +360,11 @@ class InvoiceFormParityTest extends TestCase
             $dom = new \DOMDocument();
             @$dom->loadHTML($html);
             $xpath = new \DOMXPath($dom);
+            if ($mode === 'edit') {
+                $this->assertSame(2, $xpath->query('//*[@id="invoiceBomOptions"]/option')->length);
+                $this->assertSame('7', $xpath->evaluate('string(//select[@name="service[]"]/option[@selected]/@value)'));
+                $this->assertSame(0, $xpath->query('//select[@name="service[]"]/option[@value="8"]')->length);
+            }
             $this->assertSame(
                 $mode === 'create' ? 'INV-00002' : 'INV-00001',
                 $xpath->evaluate('string(//input[@name="invoice_no" and not(@readonly) and not(@disabled)]/@value)')

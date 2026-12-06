@@ -1,6 +1,7 @@
 @php
     $technologyNames = \App\Models\Technology::pluck('title', 'id');
     $warrantyNames = \App\Models\Warranty::pluck('title', 'id');
+    $savedBomSpecifications = $invoice->bom_specifications ?? [];
 @endphp
 <div class="col-12 create-step-2">
     <h6 class="fw-semibold mb-2">BOM Specifications</h6>
@@ -33,7 +34,7 @@
                     <tr>
                         <td class="p-2 fw-semibold">{{ $bom->product_name }}</td>
                         <td class="p-2">
-                            <textarea class="form-control form-control-sm" rows="2" name="bom_specifications[{{ $bom->id }}][make]" aria-label="Make / Brands for {{ $bom->product_name }}" maxlength="2000">{{ old("bom_specifications.$bom->id.make", isset($invoice->bom_specifications[$bom->id]) ? ($invoice->bom_specifications[$bom->id]['make'] ?? '') : $bom->categories->pluck('name')->implode(', ')) }}</textarea>
+                            <textarea class="form-control form-control-sm" rows="2" name="bom_specifications[{{ $bom->id }}][make]" aria-label="Make / Brands for {{ $bom->product_name }}" maxlength="2000">{{ old("bom_specifications.$bom->id.make", isset($savedBomSpecifications[$bom->id]) ? ($savedBomSpecifications[$bom->id]['make'] ?? '') : $bom->categories->pluck('name')->implode(', ')) }}</textarea>
                         </td>
                         <td class="p-2">
                             @php
@@ -42,7 +43,7 @@
                                     $defaultTechnical .= ($defaultTechnical !== '' ? "\n" : '') . $bom->description;
                                 }
                             @endphp
-                            <textarea class="form-control form-control-sm" rows="4" name="bom_specifications[{{ $bom->id }}][technical]" aria-label="Technical specifications for {{ $bom->product_name }}" maxlength="10000">{{ old("bom_specifications.$bom->id.technical", isset($invoice->bom_specifications[$bom->id]) ? ($invoice->bom_specifications[$bom->id]['technical'] ?? '') : $defaultTechnical) }}</textarea>
+                            <textarea class="form-control form-control-sm" rows="4" name="bom_specifications[{{ $bom->id }}][technical]" aria-label="Technical specifications for {{ $bom->product_name }}" maxlength="10000">{{ old("bom_specifications.$bom->id.technical", isset($savedBomSpecifications[$bom->id]) ? ($savedBomSpecifications[$bom->id]['technical'] ?? '') : $defaultTechnical) }}</textarea>
                         </td>
                     </tr>
                 @empty
