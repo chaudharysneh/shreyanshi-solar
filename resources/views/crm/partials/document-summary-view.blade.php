@@ -180,6 +180,7 @@
             'summaryHasQr' => ($summaryShowCompanyQrCode ?? true) && !empty($summaryQrUrl),
             'summaryQrImage' => $summaryQrUrl ?? '',
             'summaryHasComment' => !in_array(trim((string) ($summaryEstimateComment ?? '')), ['', '-', '--'], true),
+            'showInvoiceSubsidyAmount' => true,
         ])
     @else
         @include('pdfbuilder.partials.invoice-customer-header', [

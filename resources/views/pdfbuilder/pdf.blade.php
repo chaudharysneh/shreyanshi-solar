@@ -582,7 +582,6 @@ if ($unitRate <= 0) {
 $subtotalForCost = $estdata && isset($estdata->price) ? (float) $estdata->price : 0.0;
 $solarStructureChargesForCost = $estdata && isset($estdata->solar_structure_charges) ? (float) $estdata->solar_structure_charges : 0.0;
 $discountForCost = $estdata && isset($estdata->discount) ? (float) $estdata->discount : 0.0;
-$subsidyForCost = $isInvoice ? (float) ($estdata->subsidy_amount ?? 0) : 0.0;
 $gstRateForCost = $estdata && isset($estdata->gst) ? (float) $estdata->gst : 0.0;
 
 $gstAmountForCost = null;
@@ -617,11 +616,10 @@ $customerPayableForCost = $subtotalForCost + $solarStructureChargesForCost + (fl
 if (!$isInvoice && isset($estdata->total)) {
     $customerPayableForCost = (float) $estdata->total + $gstAmountForCost - $discountForCost;
 }
-$lendingCostForCost = $customerPayableForCost - $subsidyForCost;
 
 // Keep consistent naming with COST section later (PAGE 6)
 $totalPayable = $customerPayableForCost;
-$lendingCost = $lendingCostForCost;
+$lendingCost = $totalPayable;
 
 // ROI investment: prefer Lending Cost Of Customer when available
 $systemCost = $lendingCost > 0 ? $lendingCost : ($totalPayable > 0 ? $totalPayable : $subtotalForCost);
@@ -982,7 +980,7 @@ $placeholders = [
     '{{base_cost}}' => isset($subtotalForCost) ? number_format($subtotalForCost, 0) : '--',
     '{{gst_amount}}' => isset($gstAmountForCost) ? number_format($gstAmountForCost, 0) : '--',
     '{{gross_value}}' => isset($customerPayableForCost) ? number_format($customerPayableForCost, 0) : '--',
-    '{{subsidy_amount}}' => $isInvoice ? number_format($subsidyForCost, 0) : '',
+    '{{subsidy_amount}}' => '',
     '{{net_investment}}' => isset($lendingCost) ? number_format($lendingCost, 0) : '--',
     '{{estimate_date}}' => $estimateDate ?? date('j, F Y'),
 ];

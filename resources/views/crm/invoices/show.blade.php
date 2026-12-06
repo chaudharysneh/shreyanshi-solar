@@ -293,7 +293,7 @@
             <div class="card-body p-3 p-md-4">
                 <div class="quotation-block">
                     <div class="quotation-box mx-auto">
-                        @include('crm.partials.document-summary-view', ['documentSummary' => $documentSummary])
+                        @include('crm.partials.document-summary-view', ['documentSummary' => $documentSummary, 'subsidyIsInformational' => true])
 
                         <!-- BOM Section -->
                         <div class="page-break"></div>

@@ -252,7 +252,7 @@ class InvoiceController extends ApiBaseController
             $gstPercent = $applyCharges ? $gstBreakdown['tax_rate'] : 0;
             $gstAmount = $applyCharges ? $gstBreakdown['gst_amount'] : 0;
 
-            $finalAmount = $subtotal + $gstAmount - $discount - $subsidyAmount;
+            $finalAmount = $subtotal + $gstAmount - $discount;
 
             $invoiceNo = $request->filled('invoice_no')
                 ? $request->input('invoice_no')
@@ -413,7 +413,7 @@ class InvoiceController extends ApiBaseController
             $invoiceDate = $request->input('invoice_date', now()->format('Y-m-d'));
             $comment = $request->input('comment') ?? '';
             $discount = (float) ($request->input('discount') ?? 0);
-            $subsidyAmount = (float) ($request->input('subsidy_amount') ?? 0);
+            $subsidyAmount = (float) $request->input('subsidy_amount', $invoice->subsidy_amount);
             $applyCharges = (int) ($request->input('apply_gst') ?? 0);
             $gstPercent = (float) ($request->input('gst') ?? 0);
             if ($gstPercent > 0 && !$request->has('apply_gst')) {
@@ -473,7 +473,7 @@ class InvoiceController extends ApiBaseController
             $gstPercent = $applyCharges ? $gstBreakdown['tax_rate'] : 0;
             $gstAmount = $applyCharges ? $gstBreakdown['gst_amount'] : 0;
 
-            $finalAmount = $subtotal + $gstAmount - $discount - $subsidyAmount;
+            $finalAmount = $subtotal + $gstAmount - $discount;
 
             // Generation data
             $monthlyBill = $request->input('monthly_electricity_bill', 3000);
@@ -528,8 +528,15 @@ class InvoiceController extends ApiBaseController
                 || (int) $invoice->customer_id !== (int) $customerId
                 || (int) $invoice->currency_id !== (int) $currencyId;
             if ($financeDetailsChanged && ($invoice->financePlan()->exists() || $invoice->payments()->exists())) {
-                DB::rollBack();
-                return response()->json(['success'=>false,'errors'=>['amount'=>['This invoice has finance records. Its total, customer and currency cannot be changed while those records exist.']]],422);
+                $previousGross = round((float) $invoice->total + (float) $invoice->gst_amount - (float) $invoice->discount, 2);
+                $legacySubsidyDeduction = round((float) $invoice->amount, 2) === round($previousGross - (float) $invoice->subsidy_amount, 2);
+                if (!$legacySubsidyDeduction || $previousGross !== round($finalAmount, 2)
+                    || (int) $invoice->customer_id !== (int) $customerId
+                    || (int) $invoice->currency_id !== (int) $currencyId) {
+                    DB::rollBack();
+                    return response()->json(['success'=>false,'errors'=>['amount'=>['This invoice has finance records. Its total, customer and currency cannot be changed while those records exist.']]],422);
+                }
+                $updateData['amount'] = $invoice->amount;
             }
             $invoice->update($updateData);
 

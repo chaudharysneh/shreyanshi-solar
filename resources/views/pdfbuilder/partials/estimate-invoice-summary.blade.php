@@ -212,7 +212,7 @@ if (empty($summaryBreakupLines) && $summaryGstRate > 0 && $summaryBomTaxTotal > 
 }
 $summaryShowBomTaxes = !empty($summaryBreakupLines) && $summaryBomTaxTotal > 0;
 $summaryInvoiceSubtotal = $summaryBaseCost + $summaryBomTotal + $summaryBomTaxTotal + $summarySolarStructureCharges - $summaryDiscount;
-$summaryNetPayable = $summaryInvoiceSubtotal - $summarySubsidy;
+$summaryNetPayable = $summaryInvoiceSubtotal;
 $summaryTotalPayable = $summaryInvoiceSubtotal;
 $summaryLendingCost = $summaryNetPayable;
 if (!empty($invoiceOnly)) {
@@ -335,18 +335,6 @@ $summaryQrWidth = $summaryHasQr ? 100 * 25 / $summaryFooterWeight : 0;
     <tr>
         <td style="<?= $summaryCellStyle ?>">Discount</td>
         <td style="<?= $summaryRightCellStyle ?>">-<?= number_format($summaryDiscount, 2) ?></td>
-    </tr>
-    <?php endif; ?>
-    <?php if (!empty($isInvoice)): ?>
-    <tr>
-        <td style="<?= $summaryCellStyle ?>"><strong>Consumer Net Payable</strong> <span style="font-style:italic;font-weight:normal;">(<?= $summaryUsesGlobalTax ? 'Base cost + Global Tax' : 'BOM + BOM Taxes' ?><?= $summarySolarStructureCharges > 0 ? ' + Solar Structure Charges' : '' ?><?= $summaryDiscount > 0 ? ' - Discount' : '' ?>)</span></td>
-        <td style="<?= $summaryRightCellStyle ?>"><strong><?= number_format($summaryInvoiceSubtotal, 2) ?></strong></td>
-    </tr>
-    <?php endif; ?>
-    <?php if ($summarySubsidy > 0): ?>
-    <tr>
-        <td style="<?= $summaryCellStyle ?>">Subsidy</td>
-        <td style="<?= $summaryRightCellStyle ?>">-<?= number_format($summarySubsidy, 2) ?></td>
     </tr>
     <?php endif; ?>
     <tr>

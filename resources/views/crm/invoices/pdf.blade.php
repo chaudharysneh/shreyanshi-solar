@@ -403,7 +403,6 @@ if (!function_exists('base_url')) {
                         ? (float) $invoice->gst_amount
                         : $subtotal * ($gstRate / 100);
                     $totalPayable = $subtotal + $solarStructureCharges + $gstAmount - $discount;
-                    $lendingCost = $totalPayable - $subsidy;
                 @endphp
                 <tr>
                     <td style="border: 1px solid #333; background-color: #fff;"></td>
@@ -436,18 +435,6 @@ if (!function_exists('base_url')) {
                     <td style="text-align: right; border: 1px solid #333; font-weight: bold; padding: 8px 12px; color: #333; font-family: sans-serif;">Customer Payable Amount</td>
                     <td style="text-align: right; border: 1px solid #333; padding: 8px 12px; background-color: #52866A !important; color: #ffffff !important; font-weight: bold; font-family: sans-serif;">{{ number_format($totalPayable, 2) }}</td>
                 </tr>
-                @if($subsidy > 0)
-                <tr>
-                    <td style="border: 1px solid #333; background-color: #fff;"></td>
-                    <td style="text-align: right; border: 1px solid #333; font-weight: normal; padding: 8px 12px; color: #333; font-family: sans-serif;">Subsidy</td>
-                    <td style="text-align: right; border: 1px solid #333; padding: 8px 12px; color: #333; font-family: sans-serif;">-{{ number_format($subsidy, 2) }}</td>
-                </tr>
-                <tr>
-                    <td style="border: 1px solid #333; background-color: #fff;"></td>
-                    <td style="text-align: right; border: 1px solid #333; font-weight: bold; padding: 8px 12px; color: #333; font-family: sans-serif;">Lending Cost Of Customer</td>
-                    <td style="text-align: right; border: 1px solid #333; padding: 8px 12px; background-color: #52866A !important; color: #ffffff !important; font-weight: bold; font-family: sans-serif;">{{ number_format($lendingCost, 2) }}</td>
-                </tr>
-                @endif
             </tfoot>
         </table>
 
