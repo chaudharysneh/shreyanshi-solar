@@ -78,6 +78,7 @@ class SettingController extends Controller
             'financial-information',
             'table-truncate',
             'estimate-invoice-setting',
+            'quotation-terms',
         ], true) ? $request->input('_settings_tab') : null;
         $settingsUrl = route('settings.index') . ($settingsTab ? '#' . $settingsTab : '');
 
@@ -207,6 +208,7 @@ class SettingController extends Controller
             'show_bank_details' => ['sometimes', 'boolean'],
             'show_company_qr_code' => ['sometimes', 'boolean'],
             'show_company_signature' => ['sometimes', 'boolean'],
+            'bank_quotation_terms' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'estimate_price_mode' => ['sometimes', 'required', 'in:base,bom'],
             'estimate_number_start' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:999999999'],
             'invoice_number_start' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:999999999'],

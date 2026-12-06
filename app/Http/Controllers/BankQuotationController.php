@@ -23,6 +23,11 @@ class BankQuotationController extends Controller
         ]);
         $data['amount_pending'] = (float) $data['total_amount'] - (float) $data['amount_received'];
         $data += $this->branding();
+        $terms = (string) \App\Models\Setting::where('key', 'bank_quotation_terms')->value('value');
+        $data['quotationTerms'] = array_filter(array_map(
+            fn (string $line) => trim(preg_replace('/^(?:[-–—•](?:\s+|$))+/u', '', trim($line))),
+            preg_split('/\R/u', $terms)
+        ), fn (string $line) => $line !== '');
         $word = $data['format'] === 'word';
         $data['quotationHeading'] = $word ? 'BANK QUOTATION' : 'QUOTATION';
         $data['vendorImages'] = $word ? [] : DocumentSignatureImages::fromSettings();
