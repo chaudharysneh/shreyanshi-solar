@@ -266,6 +266,18 @@
             }
             $summarySubtotalFormula .= ')';
         @endphp
+        @if ($subsidyIsInformational ?? false)
+            <tr>
+                <td class="summary-cell"><strong>Total Payable</strong></td>
+                <td class="summary-cell summary-highlight"><strong>{{ number_format($summaryInvoiceSubtotal ?? 0, 2) }}</strong></td>
+            </tr>
+            @if (($summarySubsidy ?? 0) > 0)
+                <tr>
+                    <td class="summary-cell">Subsidy (for information)</td>
+                    <td class="summary-cell summary-cell-right">{{ number_format($summarySubsidy, 2) }}</td>
+                </tr>
+            @endif
+        @else
         <tr>
             <td class="summary-cell">
                 <strong>Consumer Net Payable</strong>
@@ -283,9 +295,10 @@
             <td class="summary-cell"><strong>Net Amount Payable</strong></td>
             <td class="summary-cell summary-highlight"><strong>{{ number_format($summaryNetPayable ?? 0, 2) }}</strong></td>
         </tr>
+        @endif
     </table>
 
-    @if (($summarySubsidy ?? 0) > 0)
+    @if (!($subsidyIsInformational ?? false) && ($summarySubsidy ?? 0) > 0)
         <div style="width:98%;margin:4px auto 0;font-size:14px;line-height:1.3;">
             <strong>Note:</strong> Subsidy Amount to be credited in clients account.
         </div>

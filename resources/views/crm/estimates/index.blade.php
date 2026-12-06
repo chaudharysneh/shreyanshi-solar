@@ -542,16 +542,15 @@
                                     <input type="number" id="quick_discount" value="0" step="1" class="input-small">
                                 </div>
 
-                                <div class="totals-row">
-                                    <span class="fw-semibold crm-label-with-icon" style="font-size: 15px;"><i class="fa-solid fa-money-bill crm-label-icon" aria-hidden="true"></i>Subsidy:</span>
-                                    <input type="number" id="quick_subsidy_amount" value="0" step="1" class="input-small">
-                                </div>
-
                                 <hr class="my-2">
 
                                 <div class="totals-row total-row mb-0">
                                     <span class="h6 mb-0 fw-bold">Total Payable:</span>
                                     <span id="quick_final_total_display" class="h5 mb-0 fw-bold">0.00</span>
+                                </div>
+                                <div class="totals-row mt-2 text-muted small">
+                                    <label for="quick_subsidy_amount">Subsidy (for information)</label>
+                                    <input type="text" id="quick_subsidy_amount" value="0" class="form-control-plaintext text-end w-auto p-0" readonly>
                                 </div>
                             </div>
                             <input type="hidden" id="quick_subtotal" value="0">
