@@ -76,6 +76,8 @@ class SubsidyBondDocumentTest extends TestCase
         $stampPath = Setting::where('key', 'company_stamp_path')->value('value');
         $disk->assertExists($stampPath);
         $this->assertSame(200, $settings->companyStampImage()->getStatusCode());
+        $termsRequest = new Request(['bank_quotation_terms' => "  - Payment due before installation\r\n\r\nScope includes supply & installation."], [], [], [], [], ['HTTP_ACCEPT' => 'application/json']);
+        $this->assertSame(200, $settings->update($termsRequest)->getStatusCode());
 
         $signaturePath = UploadedFile::fake()->image('signature.jpg', 100, 28)->store('company', 'public');
         Setting::create(['key' => 'company_signature_path', 'value' => $signaturePath]);
@@ -87,7 +89,7 @@ class SubsidyBondDocumentTest extends TestCase
         view()->composer('documents.bank-quotation', function ($view) use (&$section) {
             $section = $view->getData()['section'];
         });
-        $quotation = (new BankQuotationController())->export(new Request([
+        $quotationData = [
             'consumer_name' => 'Test Consumer',
             'mobile_number' => '1234567890',
             'quotation_date' => '2026-11-19',
@@ -95,12 +97,31 @@ class SubsidyBondDocumentTest extends TestCase
             'amount_received' => 30000,
             'filename' => 'Test Quotation',
             'format' => 'pdf',
-        ]));
+        ];
+        $exporter = new BankQuotationController();
+        $quotation = $exporter->export(new Request($quotationData));
         $this->assertStringStartsWith('%PDF-', $quotation->getContent());
         $this->assertGreaterThanOrEqual(2, preg_match_all('/\/Subtype\s*\/Image\b/', $quotation->getContent()));
         $this->assertStringContainsString('<h2>QUOTATION</h2>', $section);
         $this->assertMatchesRegularExpression('/class="vendor-stamp".*class="vendor-signature over-stamp"/s', $section);
+        $this->assertStringContainsString('<h3>Terms &amp; Conditions</h3>', $section);
+        $this->assertStringContainsString('<p>- Payment due before installation</p>', $section);
+        $this->assertStringContainsString('<p>- Scope includes supply &amp; installation.</p>', $section);
         $this->assertSame(1, preg_match_all('/\/Type\s*\/Page\b/', $quotation->getContent()));
+
+        $word = $exporter->export(new Request(array_replace($quotationData, ['format' => 'word'])));
+        $path = tempnam(sys_get_temp_dir(), 'quotation-test-');
+        try {
+            file_put_contents($path, $word->getContent());
+            $zip = new \ZipArchive();
+            $this->assertTrue($zip->open($path));
+            $xml = $zip->getFromName('word/document.xml');
+            $zip->close();
+            $this->assertStringContainsString('- Payment due before installation', $xml);
+            $this->assertStringContainsString('- Scope includes supply &amp; installation.', $xml);
+        } finally {
+            unlink($path);
+        }
     }
     public function test_export_requires_login_and_valid_fields(): void
     {

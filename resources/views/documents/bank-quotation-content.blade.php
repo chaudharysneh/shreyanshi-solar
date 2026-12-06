@@ -1,4 +1,4 @@
-<div class="quotation">
+<div class="quotation bank-quotation">
     @include('documents.partials.quotation-company-header')
     <h2>{{ $quotationHeading }}</h2>
     <table class="plain metadata"><tr><td>GSTIN: {{ $company['company_tax_id'] ?? '--' }}</td><td>Date: {{ \Carbon\Carbon::parse($quotation_date)->format('d-M-Y') }}</td></tr></table>
@@ -27,4 +27,12 @@
             @endif
             <strong>Authorised Signatory</strong></td></tr>
     </table>
+    @if ($quotationTerms)
+        <div class="quotation-terms">
+            <h3>Terms &amp; Conditions</h3>
+            @foreach ($quotationTerms as $term)
+                <p>- {{ $term }}</p>
+            @endforeach
+        </div>
+    @endif
 </div>

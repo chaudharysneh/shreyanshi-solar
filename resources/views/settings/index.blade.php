@@ -40,6 +40,9 @@
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" data-bs-toggle="tab" data-bs-target="#estimate-invoice-setting" type="button" role="tab">Estimate/Invoice setting</button>
                 </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#quotation-terms" type="button" role="tab">Terms &amp; Conditions</button>
+                </li>
             </ul>
         </div>
 
@@ -945,6 +948,28 @@
                             </div>
                             <div class="d-flex justify-content-end">
                                 <button type="submit" class="btn btn-dark-blue settings-submit-btn">Save Settings</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="quotation-terms" role="tabpanel">
+                <div class="settings-panel">
+                    <div class="settings-panel-head">Terms &amp; Conditions</div>
+                    <div class="settings-panel-body">
+                        <form action="{{ route('settings.update') }}" method="POST">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="_settings_tab" value="quotation-terms">
+                            <label class="form-label fw-semibold" for="bank_quotation_terms">Bank Quotation Terms</label>
+                            <textarea class="form-control @error('bank_quotation_terms') is-invalid @enderror"
+                                name="bank_quotation_terms" id="bank_quotation_terms" rows="7" maxlength="10000"
+                                aria-describedby="bank-quotation-terms-help">{{ old('bank_quotation_terms', $settings['bank_quotation_terms']->value ?? '') }}</textarea>
+                            @error('bank_quotation_terms')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text" id="bank-quotation-terms-help">Enter one term per line. Each line appears with a dash in the quotation.</div>
+                            <div class="d-flex justify-content-end mt-3">
+                                <button type="submit" class="btn btn-dark-blue settings-submit-btn">Save Terms</button>
                             </div>
                         </form>
                     </div>

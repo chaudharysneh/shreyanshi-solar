@@ -43,10 +43,10 @@ class HtmlWordDocument
     private function paragraph(\DOMNode $node,int $size=20,bool $cell=false): string {
         $heading=in_array($node->nodeName,['h2','h3']);
         $center=$node->nodeName==='h2' || ($node instanceof \DOMElement && in_array($node->getAttribute('class'),['center','aadhaar']));
-        // DOCX sizes use half-points; round PDF sizes to Word's nearest half-point.
-        $size=$this->quotation ? ($cell ? 17 : 19) : ($cell ? ($this->completion?20:($this->agreement?19:21)) : ($this->completion?21:($this->agreement?21:23)));
-        if ($node->nodeName==='h2') $size=$this->agreement?23:25;
-        if ($node->nodeName==='h3') $size=$this->agreement?21:23;
+        // DOCX sizes use half-points.
+        $size=$this->quotation ? ($cell ? 20 : 22) : ($cell ? ($this->completion?20:($this->agreement?19:21)) : ($this->completion?21:($this->agreement?21:23)));
+        if ($node->nodeName==='h2') $size=$this->quotation?28:($this->agreement?23:25);
+        if ($node->nodeName==='h3') $size=$this->quotation?25:($this->agreement?21:23);
         $left=$cell || ($node instanceof \DOMElement && (
             str_contains($node->getAttribute('class'),'left') ||
             str_contains($node->getAttribute('class'),'spaced') ||
