@@ -351,13 +351,36 @@ if (documentList) {
                 }
                 const cell = document.createElement('td');
                 cell.className = 'text-nowrap';
+                let quotationActions = cell;
+                if (record.has_cash_receipt) {
+                    const group = document.createElement('div');
+                    group.className = 'border rounded-2 p-1 mb-1 document-paired-downloads';
+                    quotationActions = document.createElement('div');
+                    quotationActions.className = 'document-paired-download';
+                    const quotationLabel = document.createElement('span');
+                    quotationLabel.textContent = 'Quotation';
+                    quotationActions.appendChild(quotationLabel);
+                    const receipt = document.createElement('div');
+                    receipt.className = 'document-paired-download border-top';
+                    const receiptLabel = document.createElement('span');
+                    receiptLabel.textContent = 'Cash Receipt';
+                    const link = document.createElement('a');
+                    link.className = 'btn btn-sm btn-outline-secondary document-row-action';
+                    link.href = `${documentBase}/${record.id}/download/receipt`;
+                    link.title = 'Download Cash Receipt PDF';
+                    link.setAttribute('aria-label', link.title);
+                    link.innerHTML = '<i class="bi bi-receipt" aria-hidden="true"></i>';
+                    receipt.append(receiptLabel, link);
+                    group.append(quotationActions, receipt);
+                    cell.appendChild(group);
+                }
                 for (const [format, icon, label] of [['pdf', 'bi-file-earmark-pdf', 'Download PDF'], ['word', 'bi-file-earmark-word', 'Download Word']]) {
                     const link = document.createElement('a');
                     link.className = 'btn btn-sm btn-outline-secondary document-row-action';
                     link.href = `${documentBase}/${record.id}/download/${format}`;
                     link.title = label; link.setAttribute('aria-label', label);
                     const symbol = document.createElement('i'); symbol.className = `bi ${icon}`; symbol.setAttribute('aria-hidden', 'true'); link.appendChild(symbol);
-                    cell.appendChild(link);
+                    quotationActions.appendChild(link);
                 }
                 const open = document.createElement('button'); open.type = 'button'; open.className = 'btn btn-sm btn-outline-secondary document-row-action'; open.title = 'Edit'; open.setAttribute('aria-label', 'Edit'); open.innerHTML = '<i class="bi bi-pencil" aria-hidden="true"></i>';
                 open.addEventListener('click', async () => {
@@ -376,7 +399,8 @@ if (documentList) {
                 cell.appendChild(open);
                 const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-sm btn-outline-danger document-row-action'; remove.title = 'Delete'; remove.setAttribute('aria-label', 'Delete'); remove.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
                 remove.addEventListener('click', async () => {
-                    const confirmation = await window.showDeleteConfirm(`Delete "${record.filename}" and its saved history?`);
+                    const receipt = record.has_cash_receipt ? ', its cash receipt' : '';
+                    const confirmation = await window.showDeleteConfirm(`Delete "${record.filename}"${receipt} and its saved history?`);
                     if (!confirmation.isConfirmed) return;
                     remove.disabled = true; error.textContent = '';
                     try { await documentJson(`${documentBase}/${record.id}`, { method: 'DELETE' }); if (rows.children.length === 1 && page > 1) page--; await loadDocuments(); }

@@ -31,10 +31,13 @@ class DashboardDocumentController extends Controller
     }
     public function index(Request $request) {
         $data=$request->validate(['q'=>['nullable','string','max:200'],'type'=>['nullable','in:solar,subsidy,bank']]);
-        $documents=$this->records($request)->select(['id','customer_id','type','filename','updated_at'])->with('customer:id,name,phone')
+        $documents=$this->records($request)->select(['id','customer_id','type','filename','fields','updated_at'])->with('customer:id,name,phone')
             ->when($data['type'] ?? null,fn ($query,$type)=>$query->where('type',$type))
             ->when($data['q'] ?? null,fn ($query,$q)=>$query->where(fn ($query)=>$query->where('filename','like','%'.$q.'%')->orWhereHas('customer',fn ($query)=>$query->where('name','like','%'.$q.'%')->orWhere('phone','like','%'.$q.'%'))))
             ->latest('updated_at')->paginate(10);
+        $documents->through(fn (DashboardDocument $document) => $document->makeHidden('fields')->toArray() + [
+            'has_cash_receipt' => DashboardDocument::hasCashReceipt($document->type, $document->fields ?? []),
+        ]);
         return response()->json($documents);
     }
     public function show(Request $request, int $id) {
@@ -45,6 +48,10 @@ class DashboardDocumentController extends Controller
     public function download(Request $request, int $id, string $format) {
         $document=$this->records($request)->with('customer')->findOrFail($id);
         $this->authorize('view',$document->customer);
+        if ($format === 'receipt') {
+            abort_unless(DashboardDocument::hasCashReceipt($document->type, $document->fields ?? []), 404);
+            return app(BankQuotationController::class)->cashReceipt($document->fields, $document->id);
+        }
         if ($document->type === 'solar') return app(\App\Services\SolarDocument::class)->download($document->fields,$document->aadhaar_path,$document->filename,$format);
         $data=$document->fields + ['filename'=>$document->filename,'format'=>$format];
         $data['filename']=$document->filename; $data['format']=$format;
@@ -74,6 +81,8 @@ class DashboardDocumentController extends Controller
             'fields.total_amount'=>['required_if:type,bank','nullable','numeric','min:0'],
             'fields.amount_received'=>['required_if:type,bank','nullable','numeric','min:0','lte:fields.total_amount'],
             'fields.amount_pending'=>['nullable','numeric','min:0'],
+            'fields.receipt_date'=>['nullable','date_format:Y-m-d'],
+            'fields.receipt_reference'=>['nullable','string','max:100'],
             'fields.*'=>['nullable','string', function ($attribute, $value, $fail) { if (is_string($value) && mb_strlen($value) > 4000) $fail('The field must not exceed 4000 characters.'); }],
             'consumer_aadhaar_image_data'=>['nullable','string','max:6990600'],
             'consumer_aadhaar_image'=>['nullable','image','mimes:jpg,jpeg,png,webp','max:5120'],
@@ -107,6 +116,16 @@ class DashboardDocumentController extends Controller
                 if ($document->exists && ((int) $document->customer_id !== (int) $customer->id || $document->type !== $data['type'])) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['customer_id'=>'Start a new document to change its customer or document type.']);
                 }
+                if ($data['type'] === 'bank') {
+                    unset($data['fields']['receipt_date'], $data['fields']['receipt_reference']);
+                    $receiptDate = $request->input('fields.receipt_date')
+                        ?: ($document->exists ? ($document->fields['receipt_date'] ?? null) : $data['fields']['quotation_date']);
+                    if ($receiptDate && round((float) $data['fields']['amount_received'], 2) > 0) {
+                        $data['fields']['receipt_date'] = $receiptDate;
+                        $reference = $request->input('fields.receipt_reference', $document->fields['receipt_reference'] ?? null);
+                        if (filled($reference)) $data['fields']['receipt_reference'] = $reference;
+                    }
+                }
                 $document->fill(['customer_id'=>$customer->id,'type'=>$data['type'],'filename'=>$data['filename'],'fields'=>$data['fields']]);
                 if ($newPath) $document->aadhaar_path=$newPath;
                 $changed=!$document->exists || $document->isDirty();
@@ -125,7 +144,7 @@ class DashboardDocumentController extends Controller
             throw $error;
         }
         $document->refresh();
-        return response()->json(['id'=>$document->id,'has_aadhaar'=>(bool) ($document->aadhaar_path && Storage::disk('local')->exists($document->aadhaar_path)),'message'=>'Document saved.']);
+        return response()->json(['id'=>$document->id,'has_aadhaar'=>(bool) ($document->aadhaar_path && Storage::disk('local')->exists($document->aadhaar_path)), 'has_cash_receipt'=>DashboardDocument::hasCashReceipt($document->type, $document->fields ?? []),'message'=>'Document saved.']);
     }
     public function aadhaar(Request $request,int $id) {
         $document=$this->records($request)->findOrFail($id);
