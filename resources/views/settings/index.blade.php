@@ -809,6 +809,10 @@
                                     $companySignatureUrl = $signaturePath && \Illuminate\Support\Facades\Storage::disk('public')->exists($signaturePath)
                                         ? route('profile.company_signature.image') . '?v=' . \Illuminate\Support\Facades\Storage::disk('public')->lastModified($signaturePath)
                                         : null;
+                                    $stampPath = $settings['company_stamp_path']->value ?? null;
+                                    $companyStampUrl = $stampPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($stampPath)
+                                        ? route('settings.company_stamp.image') . '?v=' . \Illuminate\Support\Facades\Storage::disk('public')->lastModified($stampPath)
+                                        : null;
                                 @endphp
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold">Branch Name</label>
@@ -818,10 +822,10 @@
                                     <div class="invalid-feedback" id="branch_name-error"></div>
                                     <small class="text-muted d-block mt-1" style="visibility: hidden;">Spacer</small>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-semibold">QR Code (Upload)</label>
+                                <div class="col-lg-4">
+                                    <label class="form-label fw-semibold" for="bank-qr-input">QR Code (Upload)</label>
                                     <div class="d-flex align-items-start gap-2">
-                                        <div class="flex-grow-1">
+                                        <div class="flex-grow-1" style="min-width: 0;">
                                             <input type="file" name="company_qr_code_path" id="bank-qr-input" accept="image/*" class="form-control">
                                             <small class="text-muted d-block mt-1">Any image file - max 50 MB.</small>
                                         </div>
@@ -835,17 +839,33 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-semibold">Default Signature (Upload)</label>
+                                <div class="col-lg-4">
+                                    <label class="form-label fw-semibold" for="company-signature-input">Default Signature (Upload)</label>
                                     <div class="d-flex align-items-start gap-2">
-                                        <div class="flex-grow-1">
+                                        <div class="flex-grow-1" style="min-width: 0;">
                                             <input type="file" name="company_signature_path" id="company-signature-input" accept="image/*" class="form-control">
-                                            <small class="text-muted d-block mt-1">Used in deal PDFs unless a deal-specific signature is uploaded. Any image file - max 50 MB.</small>
+                                            <small class="text-muted d-block mt-1">Used on subsidy bond PDFs and as the fallback on deal PDFs. Max 50 MB.</small>
                                         </div>
                                         <div class="profile-signature-preview-container flex-shrink-0">
                                             <img src="{{ $companySignatureUrl ?: '' }}" alt="Signature preview" class="profile-signature-mini {{ $companySignatureUrl ? '' : 'd-none' }}" id="company-signature-preview">
                                             <div class="profile-signature-mini-placeholder d-flex align-items-center justify-content-center {{ $companySignatureUrl ? 'd-none' : '' }}" id="company-signature-placeholder">
                                                 <i class="bi bi-pen"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-lg-4">
+                                    <label class="form-label fw-semibold" for="company_stamp_path">Stamp (Upload)</label>
+                                    <div class="d-flex align-items-start gap-2">
+                                        <div class="flex-grow-1" style="min-width: 0;">
+                                            <input type="file" name="company_stamp_path" id="company_stamp_path" accept="image/png,image/jpeg" class="form-control">
+                                            <div class="invalid-feedback" id="company_stamp_path-error"></div>
+                                            <small class="text-muted d-block mt-1">PNG or JPEG, max 50 MB.</small>
+                                        </div>
+                                        <div class="flex-shrink-0">
+                                            <img src="{{ $companyStampUrl ?: '' }}" alt="Stamp preview" class="profile-qr-mini {{ $companyStampUrl ? '' : 'd-none' }}" id="company-stamp-preview">
+                                            <div class="profile-qr-mini-placeholder {{ $companyStampUrl ? 'd-none' : '' }}" id="company-stamp-placeholder">
+                                                <i class="bi bi-patch-check" aria-hidden="true"></i>
                                             </div>
                                         </div>
                                     </div>
@@ -1404,7 +1424,7 @@
                     const statusSpan = document.getElementById('bankDetailsStatus');
 
                     // Clear previous errors
-                    ['bank_name', 'account_name', 'account_number', 'ifsc_code', 'branch_name'].forEach(field => {
+                    ['bank_name', 'account_name', 'account_number', 'ifsc_code', 'branch_name', 'company_stamp_path'].forEach(field => {
                         const input = document.getElementById(field);
                         const errorDiv = document.getElementById(`${field}-error`);
                         if (input) input.classList.remove('is-invalid');
@@ -1477,7 +1497,7 @@
                 });
 
                 // Clear errors on input change for bank details
-                ['bank_name', 'account_name', 'account_number', 'ifsc_code', 'branch_name'].forEach(fieldId => {
+                ['bank_name', 'account_name', 'account_number', 'ifsc_code', 'branch_name', 'company_stamp_path'].forEach(fieldId => {
                     const input = document.getElementById(fieldId);
                     if (input) {
                         input.addEventListener('input', function() {
@@ -1924,24 +1944,33 @@
                 });
             }
 
-            // Default Signature Preview
-            const companySignatureInput = document.getElementById('company-signature-input');
-            const companySignaturePreview = document.getElementById('company-signature-preview');
-            const companySignaturePlaceholder = document.getElementById('company-signature-placeholder');
-
-            if (companySignatureInput) {
-                companySignatureInput.addEventListener('change', function(e) {
-                    if (this.files && this.files[0]) {
+            [
+                ['company-signature-input', 'company-signature'],
+                ['company_stamp_path', 'company-stamp'],
+            ].forEach(([inputId, previewId]) => {
+                const input = document.getElementById(inputId);
+                const preview = document.getElementById(previewId + '-preview');
+                const placeholder = document.getElementById(previewId + '-placeholder');
+                if (!input || !preview || !placeholder) return;
+                const savedSrc = preview.getAttribute('src');
+                input.addEventListener('change', function() {
+                    const file = input.files[0];
+                    if (file) {
                         const reader = new FileReader();
-                        reader.onload = function(e) {
-                            companySignaturePreview.src = e.target.result;
-                            companySignaturePreview.classList.remove('d-none');
-                            companySignaturePlaceholder.classList.add('d-none');
+                        reader.onload = function() {
+                            if (input.files[0] !== file) return;
+                            preview.src = reader.result;
+                            preview.classList.remove('d-none');
+                            placeholder.classList.add('d-none');
                         };
-                        reader.readAsDataURL(this.files[0]);
+                        reader.readAsDataURL(file);
+                    } else {
+                        preview.setAttribute('src', savedSrc);
+                        preview.classList.toggle('d-none', !savedSrc);
+                        placeholder.classList.toggle('d-none', Boolean(savedSrc));
                     }
                 });
-            }
+            });
         </script>
         <script
             src="{{ crm_asset('assets/js/setting.js') }}">

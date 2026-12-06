@@ -2,9 +2,15 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\SubsidyBondController;
+use App\Http\Controllers\SettingController;
+use App\Models\Setting;
 use App\Services\SubsidyBondDocument;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SubsidyBondDocumentTest extends TestCase
@@ -49,6 +55,32 @@ class SubsidyBondDocumentTest extends TestCase
             $this->assertStringContainsString('<w:b/>',$document);
             $zip->close();
         } finally { unlink($path); }
+    }
+
+    public function test_saved_stamp_and_signature_are_embedded_in_the_bond_pdf(): void
+    {
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        Schema::create('settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+        $disk = Storage::fake('public');
+        $stamp = UploadedFile::fake()->image('stamp.png', 80, 80);
+        $request = new Request([], [], [], [], ['company_stamp_path' => $stamp], ['HTTP_ACCEPT' => 'application/json']);
+        $settings = new SettingController();
+        $this->assertSame(200, $settings->update($request)->getStatusCode());
+        $stampPath = Setting::where('key', 'company_stamp_path')->value('value');
+        $disk->assertExists($stampPath);
+        $this->assertSame(200, $settings->companyStampImage()->getStatusCode());
+
+        $signaturePath = UploadedFile::fake()->image('signature.jpg', 100, 28)->store('company', 'public');
+        Setting::create(['key' => 'company_signature_path', 'value' => $signaturePath]);
+        $response = (new SubsidyBondController())->export(new Request($this->data()), new SubsidyBondDocument());
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertGreaterThanOrEqual(2, preg_match_all('/\/Subtype\s*\/Image\b/', $response->getContent()));
     }
     public function test_export_requires_login_and_valid_fields(): void
     {
