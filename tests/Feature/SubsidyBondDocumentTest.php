@@ -1,6 +1,7 @@
 <?php
 namespace Tests\Feature;
 
+use App\Http\Controllers\BankQuotationController;
 use App\Http\Controllers\SubsidyBondController;
 use App\Http\Controllers\SettingController;
 use App\Models\Setting;
@@ -57,7 +58,7 @@ class SubsidyBondDocumentTest extends TestCase
         } finally { unlink($path); }
     }
 
-    public function test_saved_stamp_and_signature_are_embedded_in_the_bond_pdf(): void
+    public function test_saved_stamp_and_signature_are_embedded_in_the_bond_and_quotation_pdfs(): void
     {
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         Schema::create('settings', function (Blueprint $table) {
@@ -81,6 +82,25 @@ class SubsidyBondDocumentTest extends TestCase
         $response = (new SubsidyBondController())->export(new Request($this->data()), new SubsidyBondDocument());
         $this->assertStringStartsWith('%PDF-', $response->getContent());
         $this->assertGreaterThanOrEqual(2, preg_match_all('/\/Subtype\s*\/Image\b/', $response->getContent()));
+
+        $section = null;
+        view()->composer('documents.bank-quotation', function ($view) use (&$section) {
+            $section = $view->getData()['section'];
+        });
+        $quotation = (new BankQuotationController())->export(new Request([
+            'consumer_name' => 'Test Consumer',
+            'mobile_number' => '1234567890',
+            'quotation_date' => '2026-11-19',
+            'total_amount' => 200000,
+            'amount_received' => 30000,
+            'filename' => 'Test Quotation',
+            'format' => 'pdf',
+        ]));
+        $this->assertStringStartsWith('%PDF-', $quotation->getContent());
+        $this->assertGreaterThanOrEqual(2, preg_match_all('/\/Subtype\s*\/Image\b/', $quotation->getContent()));
+        $this->assertStringContainsString('<h2>QUOTATION</h2>', $section);
+        $this->assertMatchesRegularExpression('/class="vendor-stamp".*class="vendor-signature over-stamp"/s', $section);
+        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page\b/', $quotation->getContent()));
     }
     public function test_export_requires_login_and_valid_fields(): void
     {

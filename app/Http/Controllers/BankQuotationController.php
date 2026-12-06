@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\HtmlWordDocument;
+use App\Support\DocumentSignatureImages;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -29,8 +30,10 @@ class BankQuotationController extends Controller
             $image = @getimagesizefromstring($bytes);
             if ($image && in_array($image['mime'], ['image/png', 'image/jpeg'], true)) $data['logo'] = 'data:'.$image['mime'].';base64,'.base64_encode($bytes);
         }
-        $section = view('documents.bank-quotation-content', $data)->render();
         $word = $data['format'] === 'word';
+        $data['quotationHeading'] = $word ? 'BANK QUOTATION' : 'QUOTATION';
+        $data['vendorImages'] = $word ? [] : DocumentSignatureImages::fromSettings();
+        $section = view('documents.bank-quotation-content', $data)->render();
         $content = $word ? app(HtmlWordDocument::class)->render([$section], true) : Pdf::loadView('documents.bank-quotation', compact('section'))->setPaper('a4')->output();
         $filename = trim(preg_replace('~[\\\\/:*?"<>|\x00-\x1F]~u', '-', $data['filename']), '. ');
         $filename = preg_replace('/\.(docx|pdf)$/i', '', $filename) ?: 'Bank Quotation';
