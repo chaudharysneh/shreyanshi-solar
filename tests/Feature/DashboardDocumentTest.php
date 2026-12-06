@@ -61,6 +61,62 @@ class DashboardDocumentTest extends TestCase
         $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
         $controller->show($this->request([],2),$id);
     }
+
+    public function test_cash_down_payment_creates_a_receipt_in_the_same_saved_quotation(): void
+    {
+        Schema::create('settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key');
+            $table->string('value');
+            $table->softDeletes();
+        });
+        $controller = $this->controller();
+        $data = [
+            'customer_id' => 1,
+            'type' => 'bank',
+            'filename' => 'Test Quotation',
+            'fields' => [
+                'consumer_name' => 'Test Consumer',
+                'mobile_number' => '9876543210',
+                'quotation_date' => '2026-11-19',
+                'total_amount' => '200000',
+                'amount_received' => '30000',
+                'receipt_reference' => 'Advance 01',
+            ],
+        ];
+        $saved = $controller->save($this->request($data))->getData(true);
+        $id = $saved['id'];
+        $this->assertTrue($saved['has_cash_receipt']);
+        $list = $controller->index($this->request(['type' => 'bank']))->getData(true);
+        $this->assertSame(1, $list['total']);
+        $this->assertTrue($list['data'][0]['has_cash_receipt']);
+        $this->assertArrayNotHasKey('fields', $list['data'][0]);
+
+        $section = null;
+        view()->composer('documents.bank-quotation', function ($view) use (&$section) {
+            $section = $view->getData()['section'];
+        });
+        $receipt = $controller->download($this->request(), $id, 'receipt');
+        $this->assertStringStartsWith('%PDF-', $receipt->getContent());
+        $this->assertStringContainsString('CASH RECEIPT', $section);
+        $this->assertStringContainsString('19-Nov-2026', $section);
+        $this->assertStringContainsString('30,000.00', $section);
+        $this->assertStringContainsString('Advance 01', $section);
+        $this->assertStringNotContainsString('200,000.00', $section);
+
+        $data['fields']['amount_received'] = '0';
+        $edited = $controller->save($this->request($data + ['document_id' => $id]))->getData(true);
+        $this->assertFalse($edited['has_cash_receipt']);
+        $this->assertSame(1, DashboardDocument::count());
+
+        $history = \Mockery::mock(\App\Http\Controllers\CustomerFormDocumentController::class)->makePartial();
+        $history->shouldReceive('authorize')->andReturn(true);
+        $historicReceipt = $history->download($this->request(['format' => 'receipt']), Customer::findOrFail(1), $id, 1);
+        $this->assertStringStartsWith('%PDF-', $historicReceipt->getContent());
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $controller->download($this->request(), $id, 'receipt');
+    }
     public function test_quick_customer_creation_and_duplicate_phone_validation(): void {
         $controller=$this->controller();
         $response=Customer::withoutEvents(fn ()=>$controller->createCustomer($this->request(['name'=>'New Customer','phone'=>'9123456789'])));

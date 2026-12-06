@@ -23,6 +23,9 @@
             <div class="d-flex flex-wrap gap-2 mt-3">
                     <a class="btn btn-dark-blue" href="{{ route('customers.form-documents.download',[$customer,$record->id,$selected->version,'format'=>'pdf']) }}"><i class="bi bi-file-earmark-pdf me-1"></i>Download PDF</a>
                     <a class="btn btn-outline-dark-blue" href="{{ route('customers.form-documents.download',[$customer,$record->id,$selected->version,'format'=>'word']) }}"><i class="bi bi-file-earmark-word me-1"></i>Download Word</a>
+                    @if (\App\Models\DashboardDocument::hasCashReceipt($record->type, $selected->fields ?? []))
+                        <a class="btn btn-outline-dark-blue" href="{{ route('customers.form-documents.download',[$customer,$record->id,$selected->version,'format'=>'receipt']) }}"><i class="bi bi-receipt me-1"></i>Download Cash Receipt PDF</a>
+                    @endif
                 @if($selected->aadhaar_path)<a class="btn btn-outline-dark-blue" href="{{ route('customers.form-documents.download',[$customer,$record->id,$selected->version,'format'=>'aadhaar']) }}">Download Aadhaar Image</a>@endif
             </div>
         </div>

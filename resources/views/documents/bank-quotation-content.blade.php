@@ -1,5 +1,5 @@
 <div class="quotation">
-    <table class="plain header"><tr><td style="width:35%">@if($logo)<img src="{{ $logo }}" style="width:85pt;height:45pt" alt="Company logo">@endif</td><td style="width:65%"><strong>{{ $company['company_name'] ?? 'SHREYANSHI ENTERPRISES' }}</strong><br>{{ $company['company_address'] ?? '' }}<br>{{ $company['phone'] ?? '' }} @if(!empty($company['email'])) | {{ $company['email'] }} @endif<br>GSTIN/UIN: {{ $company['company_tax_id'] ?? '--' }}</td></tr></table>
+    @include('documents.partials.quotation-company-header')
     <h2>{{ $quotationHeading }}</h2>
     <table class="plain metadata"><tr><td>GSTIN: {{ $company['company_tax_id'] ?? '--' }}</td><td>Date: {{ \Carbon\Carbon::parse($quotation_date)->format('d-M-Y') }}</td></tr></table>
     <table class="grid customer"><tr><th>Billing Address</th><th>Shipping Address</th></tr><tr>

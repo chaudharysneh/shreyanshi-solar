@@ -22,6 +22,10 @@ class CustomerFormDocumentController extends Controller
     public function download(Request $request,Customer $customer,int $document,int $version) {
         $record=$this->find($customer,$document);
         $snapshot=$record->versions()->where('version',$version)->firstOrFail();
+        if ($request->query('format') === 'receipt') {
+            abort_unless(DashboardDocument::hasCashReceipt($record->type, $snapshot->fields ?? []), 404);
+            return app(BankQuotationController::class)->cashReceipt($snapshot->fields, $record->id);
+        }
         if ($request->query('format')==='aadhaar') {
             abort_unless($snapshot->aadhaar_path && Storage::disk('local')->exists($snapshot->aadhaar_path),404);
             return Storage::disk('local')->download($snapshot->aadhaar_path,'consumer-aadhaar.'.pathinfo($snapshot->aadhaar_path,PATHINFO_EXTENSION),['Cache-Control'=>'private, no-store']);
