@@ -13,7 +13,7 @@ $summaryBomTotal = $summaryProductsTotal;
 $summarySubtotal = $summaryBaseCost + $summaryBomTotal;
 $summaryGstRate = ($estdata && isset($estdata->gst)) ? (float) $estdata->gst : 0;
 $summaryDiscount = ($estdata && isset($estdata->discount)) ? (float) $estdata->discount : 0;
-$summarySubsidy = ($estdata && isset($estdata->subsidy_amount)) ? (float) $estdata->subsidy_amount : 0;
+$summarySubsidy = !empty($isInvoice) ? (float) ($estdata->subsidy_amount ?? 0) : 0;
 $summarySolarStructureCharges = ($estdata && isset($estdata->solar_structure_charges)) ? (float) $estdata->solar_structure_charges : 0;
 $summaryIsQuotation = ($estdata && isset($estdata->is_quotation)) ? (int) $estdata->is_quotation : 0;
 $summaryGstAmount = null;
@@ -222,6 +222,10 @@ if (!empty($invoiceOnly)) {
         (string) $quantity,
         ['document_no' => $estimate_no ?? $estdata->invoice_no ?? '--']
     ));
+    if (empty($isInvoice)) {
+        $summarySubsidy = 0;
+        $summaryNetPayable = $summaryInvoiceSubtotal;
+    }
 }
 $summaryShowBankDetails = (string) ($companySettings['show_bank_details'] ?? '1') !== '0';
 $summaryShowCompanyQrCode = (string) ($companySettings['show_company_qr_code'] ?? '1') !== '0';
@@ -333,10 +337,12 @@ $summaryQrWidth = $summaryHasQr ? 100 * 25 / $summaryFooterWeight : 0;
         <td style="<?= $summaryRightCellStyle ?>">-<?= number_format($summaryDiscount, 2) ?></td>
     </tr>
     <?php endif; ?>
+    <?php if (!empty($isInvoice)): ?>
     <tr>
         <td style="<?= $summaryCellStyle ?>"><strong>Consumer Net Payable</strong> <span style="font-style:italic;font-weight:normal;">(<?= $summaryUsesGlobalTax ? 'Base cost + Global Tax' : 'BOM + BOM Taxes' ?><?= $summarySolarStructureCharges > 0 ? ' + Solar Structure Charges' : '' ?><?= $summaryDiscount > 0 ? ' - Discount' : '' ?>)</span></td>
         <td style="<?= $summaryRightCellStyle ?>"><strong><?= number_format($summaryInvoiceSubtotal, 2) ?></strong></td>
     </tr>
+    <?php endif; ?>
     <?php if ($summarySubsidy > 0): ?>
     <tr>
         <td style="<?= $summaryCellStyle ?>">Subsidy</td>

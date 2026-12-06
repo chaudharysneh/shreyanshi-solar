@@ -543,7 +543,7 @@ $generatedDateTime = date('j, F Y | g:iA');
 // Inputs:
 // - Solar system size (kW): from estimate quantity (no default)
 // - Unit rate (₹/unit): generation_data.unit_rate (default 8)
-// - System cost (₹): use "Lending Cost Of Customer" = Customer Payable Amount - Subsidy
+// - System cost: use the payable amount
 //
 // Fixed assumptions:
 // - Average generation: 3.6 units per kW per day
@@ -578,11 +578,11 @@ if ($unitRate <= 0) {
     $unitRate = 8.0;
 }
 
-// System cost = Customer Payable Amount - Subsidy (your "Lending Cost Of Customer")
+// Calculate the document cost used by the ROI section.
 $subtotalForCost = $estdata && isset($estdata->price) ? (float) $estdata->price : 0.0;
 $solarStructureChargesForCost = $estdata && isset($estdata->solar_structure_charges) ? (float) $estdata->solar_structure_charges : 0.0;
 $discountForCost = $estdata && isset($estdata->discount) ? (float) $estdata->discount : 0.0;
-$subsidyForCost = $estdata && isset($estdata->subsidy_amount) ? (float) $estdata->subsidy_amount : 0.0;
+$subsidyForCost = $isInvoice ? (float) ($estdata->subsidy_amount ?? 0) : 0.0;
 $gstRateForCost = $estdata && isset($estdata->gst) ? (float) $estdata->gst : 0.0;
 
 $gstAmountForCost = null;
@@ -614,10 +614,12 @@ if ($gstAmountForCost === null) {
 }
 
 $customerPayableForCost = $subtotalForCost + $solarStructureChargesForCost + (float) $gstAmountForCost - $discountForCost;
+if (!$isInvoice && isset($estdata->total)) {
+    $customerPayableForCost = (float) $estdata->total + $gstAmountForCost - $discountForCost;
+}
 $lendingCostForCost = $customerPayableForCost - $subsidyForCost;
 
 // Keep consistent naming with COST section later (PAGE 6)
-// Customer Payable Amount (incl. taxes) and Lending Cost Of Customer (after subsidy)
 $totalPayable = $customerPayableForCost;
 $lendingCost = $lendingCostForCost;
 
@@ -980,7 +982,7 @@ $placeholders = [
     '{{base_cost}}' => isset($subtotalForCost) ? number_format($subtotalForCost, 0) : '--',
     '{{gst_amount}}' => isset($gstAmountForCost) ? number_format($gstAmountForCost, 0) : '--',
     '{{gross_value}}' => isset($customerPayableForCost) ? number_format($customerPayableForCost, 0) : '--',
-    '{{subsidy_amount}}' => isset($subsidyForCost) ? number_format($subsidyForCost, 0) : '--',
+    '{{subsidy_amount}}' => $isInvoice ? number_format($subsidyForCost, 0) : '',
     '{{net_investment}}' => isset($lendingCost) ? number_format($lendingCost, 0) : '--',
     '{{estimate_date}}' => $estimateDate ?? date('j, F Y'),
 ];
@@ -1791,8 +1793,7 @@ if (isset($after_blocks) && is_array($after_blocks)) {
                 5. PM-Surya Ghar: Muft Bijli Yojana Process
             </div>
             <p style="font-size: 13.5px; margin-bottom: 15px; line-height: 1.5;">As a fully authorized and certified
-                empaneled solar vendor, we manage the entire national subsidy workflow framework for your project
-                end-to-end:</p>
+                empaneled solar vendor, we manage the installation process for your project:</p>
             <div
                 style="border: 1.5px solid #bbf7d0; padding: 15px; border-radius: 6px; font-size: 13px; line-height: 1.5; color: #1e3f20;">
                 <p style="margin-bottom: 8px;"><strong>1. Registration:</strong> We safely onboard your consumer
@@ -1804,9 +1805,6 @@ if (isset($after_blocks) && is_array($after_blocks)) {
                     carries out code-compliant installation adhering precisely to MNRE quality guidelines.</p>
                 <p style="margin-bottom: 8px;"><strong>4. Net Metering Inspection:</strong> DISCOM engineers perform
                     physical on-site verification, deploy the smart net meter, and commission the plant.</p>
-                <p style="margin-bottom: 0;"><strong>5. Subsidy Disbursal:</strong> Post-commissioning, the sanctioned
-                    central government subsidy is electronically credited to your linked bank account within 30 business
-                    days.</p>
             </div>
         </div>
 
@@ -2681,14 +2679,12 @@ if (isset($after_blocks) && is_array($after_blocks)) {
                 9. Documents Required
             </div>
             <p style="font-size: 13px; margin-bottom: 12px; line-height: 1.4;">To initiate file processing for DISCOM
-                permissions and central subsidy approvals, please provide:</p>
+                permissions, please provide:</p>
             <ul style="padding-left: 20px; font-size: 12.5px; line-height: 1.4; margin-bottom: 15px;">
                 <li style="margin-bottom: 6px;">Latest Official Electricity Utility Bill (All pages included)</li>
                 <li style="margin-bottom: 6px;">Aadhaar Card of the property owner (Name alignment must match utility
                     billing details)</li>
                 <li style="margin-bottom: 6px;">PAN Card Copy</li>
-                <li style="margin-bottom: 6px;">Bank Cancelled Cheque or clear Passbook photocopy (Required for direct
-                    electronic subsidy disbursement)</li>
                 <li style="margin-bottom: 6px;">Two recent passport-size color photographs</li>
             </ul>
         </div>
@@ -3648,8 +3644,7 @@ if (isset($after_blocks) && is_array($after_blocks)) {
                         <td
                             style="padding:14px 16px;font-size:13px;line-height:1.55;color:#444;font-style:italic;">
                             &ldquo;Outstanding expertise handling the central PM-Surya Ghar portal compliance
-                            parameters. The full subsidy allocation arrived securely into my bank profile within exactly
-                            25 working days post meter calibration.&rdquo;
+                            parameters.&rdquo;
                             <div
                                 style="font-weight:bold;font-style:normal;margin-top:10px;font-size:12.5px;color:#1e3f20;">
                                 &mdash; Sunita Sharma, Verified Residential Client

@@ -379,7 +379,6 @@ if (is_array($summaryProducts)) {
 $subtotal = (float) ($estdata->price ?? 0) + $summaryProductsTotal;
 $gstRate = (float) ($estdata->gst ?? 0);
 $discount = (float) ($estdata->discount ?? 0);
-$subsidy = (float) ($estdata->subsidy_amount ?? 0);
 $solarStructureCharges = (float) ($estdata->solar_structure_charges ?? 0);
 $gstBreakupLines = [];
 $usesGlobalTax = false;
@@ -473,10 +472,7 @@ if (empty($gstBreakupLines) && $gstRate > 0 && $gstAmount > 0) {
         ['label' => 'SGST', 'rate' => $gstRate / 2, 'amount' => $gstAmount / 2],
     ];
 }
-$totalPayable = $subtotal + $solarStructureCharges + $gstAmount - $discount; // exclude subsidy
-$lendingCost = $totalPayable - $subsidy;
-// $totalBeforeDiscount = $subtotal + $gstAmount + $solarStructureCharges;
-// $finalTotal = $totalBeforeDiscount - $discount - $subsidy;
+$totalPayable = $subtotal + $solarStructureCharges + $gstAmount - $discount;
                     ?>
                     <tr>
                         <td colspan="2">Base Price</td>
@@ -517,28 +513,8 @@ $lendingCost = $totalPayable - $subsidy;
                             <?php echo number_format($totalPayable, 2); ?>
                         </td>
                     </tr>
-                    <?php if ($subsidy > 0): ?>
-                    <tr>
-                        <td colspan="2">Subsidy</td>
-                        <td>-<?php    echo number_format($subsidy, 2); ?></td>
-                    </tr>
-                    <tr style="font-weight: bold;">
-                        <td colspan="2">Lending Cost Of Customer</td>
-                        <td style="background-color: #1b365d; color: #fff;">
-                            <?php    echo number_format($lendingCost, 2); ?>
-                        </td>
-                    </tr>
-                    <?php endif; ?>
-                    <!-- <tr style="font-weight: bold; border-top: 2px solid #000;">
-                        <td colspan="2">Total Amount</td>
-                        <td><? // echo number_format($finalTotal, 2); ?></td>
-                    </tr> -->
                 </tfoot>
             </table>
-            <?php if ($subsidy > 0): ?>
-            <p style="font-size: 16px; margin-top: 2px; color: #555;"><strong>Note:</strong> Subsidy Amount to be
-                credited in clients account.</p>
-            <?php endif; ?>
             <!-- Extra Info and Side-by-side Comment / Bank Details -->
             <div class="extra-info">
                 <table>
