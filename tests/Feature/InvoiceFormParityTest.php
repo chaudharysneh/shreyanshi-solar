@@ -147,6 +147,7 @@ class InvoiceFormParityTest extends TestCase
     public function test_reference_invoice_body_renders_saved_items_and_totals_as_a_pdf(): void
     {
         $invoice = $this->store();
+        $invoice->customer->tax_number = '27ABCDE1234F1Z5';
         $summary = \App\Support\DocumentSummaryPresenter::fromRecord($invoice, $invoice->customer, ['company_name' => 'Test Solar', 'bank_name' => 'Test Bank']);
         $html = view('pdfbuilder.partials.invoice-body', array_merge($summary, [
             'estimate' => $invoice, 'companySettings' => [], 'summaryHasBank' => true,
@@ -159,6 +160,7 @@ class InvoiceFormParityTest extends TestCase
         }
         $this->assertStringNotContainsString('Subsidy (₹)', $html);
         $this->assertStringNotContainsString('-20.00', $html);
+        $this->assertSame(2, substr_count($html, 'GSTIN: 27ABCDE1234F1Z5'));
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML('<html><meta charset="UTF-8"><body>'.$html.'</body></html>')->setPaper('a4');
         $this->assertStringStartsWith('%PDF-', $pdf->output());
         $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
@@ -171,6 +173,7 @@ class InvoiceFormParityTest extends TestCase
             $this->assertStringContainsString('276.00', $viewHtml);
             if ($documentKind === 'invoice') {
                 $this->assertStringContainsString('Subsidy (for information)', $viewHtml);
+                $this->assertSame(2, substr_count($viewHtml, 'GSTIN: 27ABCDE1234F1Z5'));
             }
         }
     }
