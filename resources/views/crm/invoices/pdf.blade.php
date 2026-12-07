@@ -374,7 +374,7 @@ if (!function_exists('base_url')) {
                 @endphp
                 @if (!in_array($customerTaxNumber, ['', '-', '--'], true))
                     <tr>
-                        <td><strong>GSTIN</strong></td>
+                        <td><strong>Customer Tax No.</strong></td>
                         <td colspan="3">{{ $customerTaxNumber }}</td>
                     </tr>
                 @endif
