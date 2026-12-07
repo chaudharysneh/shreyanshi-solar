@@ -160,7 +160,7 @@ class InvoiceFormParityTest extends TestCase
         }
         $this->assertStringNotContainsString('Subsidy (₹)', $html);
         $this->assertStringNotContainsString('-20.00', $html);
-        $this->assertSame(2, substr_count($html, 'GSTIN: 27ABCDE1234F1Z5'));
+        $this->assertSame(2, substr_count($html, 'Customer Tax No.: 27ABCDE1234F1Z5'));
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML('<html><meta charset="UTF-8"><body>'.$html.'</body></html>')->setPaper('a4');
         $this->assertStringStartsWith('%PDF-', $pdf->output());
         $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
@@ -173,9 +173,32 @@ class InvoiceFormParityTest extends TestCase
             $this->assertStringContainsString('276.00', $viewHtml);
             if ($documentKind === 'invoice') {
                 $this->assertStringContainsString('Subsidy (for information)', $viewHtml);
-                $this->assertSame(2, substr_count($viewHtml, 'GSTIN: 27ABCDE1234F1Z5'));
+                $this->assertSame(2, substr_count($viewHtml, 'Customer Tax No.: 27ABCDE1234F1Z5'));
             }
         }
+    }
+
+    public function test_base_price_invoice_shows_customer_tax_number_after_both_addresses(): void
+    {
+        $invoice = $this->store(['price_mode' => 'base', 'price' => 315000, 'global_tax_rate' => 18]);
+        $invoice->customer->address = 'Billing Street';
+        $invoice->customer->shipping_address = 'Shipping Street';
+        $invoice->customer->tax_number = '27ABCDE1234F1Z5';
+        $company = ['company_tax_id' => 'SELLER-TAX'];
+        $summary = \App\Support\DocumentSummaryPresenter::fromRecord($invoice, $invoice->customer, $company);
+        $view = view('crm.partials.document-summary-view', ['invoice' => $invoice, 'documentSummary' => $summary])->render();
+        $pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+        $pdfHtml = view('pdfbuilder.pdf', [
+            'estimate' => $invoice, 'estimate_no' => $invoice->invoice_no, 'invoiceOnly' => true,
+            'companySettings' => $company, 'companyLogoPath' => $pixel, 'header_image' => $pixel,
+            'profileUser' => auth()->user(),
+        ])->render();
+
+        foreach ([$view, $pdfHtml] as $html) {
+            $this->assertMatchesRegularExpression('/Billing Street\s*<br>Customer Tax No\.: 27ABCDE1234F1Z5/', $html);
+            $this->assertMatchesRegularExpression('/Shipping Street\s*<br>Customer Tax No\.: 27ABCDE1234F1Z5/', $html);
+        }
+        $this->assertStringContainsString('<strong>GSTIN:</strong> SELLER-TAX', $pdfHtml);
     }
 
     public function test_table_display_choices_persist_and_reflow_without_changing_totals(): void
