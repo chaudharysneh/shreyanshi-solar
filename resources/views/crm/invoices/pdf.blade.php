@@ -369,6 +369,15 @@ if (!function_exists('base_url')) {
                     <td><strong>Contact</strong></td>
                     <td>{{ $invoice->customer->contact ?? '--' }}</td>
                 </tr>
+                @php
+                    $customerTaxNumber = trim((string) ($invoice->customer->tax_number ?? ''));
+                @endphp
+                @if (!in_array($customerTaxNumber, ['', '-', '--'], true))
+                    <tr>
+                        <td><strong>GSTIN</strong></td>
+                        <td colspan="3">{{ $customerTaxNumber }}</td>
+                    </tr>
+                @endif
             </tbody>
         </table>
 

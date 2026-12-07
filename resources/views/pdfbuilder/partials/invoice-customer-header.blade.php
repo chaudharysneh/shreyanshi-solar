@@ -7,6 +7,7 @@
     $invoicePhone = $customerDetail($invoiceCustomer->phone ?? $estdata->phone ?? '');
     $invoiceBilling = $customerDetail($invoiceCustomer->address ?? $estdata->address ?? '');
     $invoiceShipping = $customerDetail($invoiceCustomer->shipping_address ?? '') ?: $invoiceBilling;
+    $customerTaxNumber = $customerDetail($invoiceCustomer->tax_number ?? '');
 @endphp
 <style>
     .invoice-customer-header { width:98%; margin:0 auto; color:#24372d; font-family:'DejaVu Sans',sans-serif; font-size:11px; line-height:1.4; }
@@ -29,11 +30,12 @@
                 @if ($invoicePhone !== '')<br>Phone: {{ $invoicePhone }}@endif
                 @if ($invoiceBilling !== '')<br>{!! nl2br(e($invoiceBilling)) !!}@endif
                 @if (!empty($showCustomerEmail) && $customerDetail($estdata->email ?? '') !== '')<br>Email: {{ $estdata->email }}@endif
-                @if (!empty($invoiceCustomer->tax_number))<br>GSTIN: {{ $invoiceCustomer->tax_number }}@endif
+                @if ($customerTaxNumber !== '')<br>GSTIN: {{ $customerTaxNumber }}@endif
             </td>
             <td><strong>{{ $estdata->name ?? '--' }}</strong>
                 @if ($invoicePhone !== '')<br>Phone: {{ $invoicePhone }}@endif
                 @if ($invoiceShipping !== '')<br>{!! nl2br(e($invoiceShipping)) !!}@endif
+                @if (($estimate ?? null) instanceof \App\Models\Invoice && $customerTaxNumber !== '')<br>GSTIN: {{ $customerTaxNumber }}@endif
             </td>
         </tr>
     </table>
